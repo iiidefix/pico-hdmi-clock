@@ -30,6 +30,24 @@ timekeep_status_t timekeep_status(const timekeep_t *tk, uint64_t mono_now_us, bo
 	return STATUS_NORMAL;
 }
 
+// Days from 1970-01-01 to a date in the proleptic Gregorian calendar.
+static int64_t days_from_civil(int64_t y, int m, int d) {
+	y -= m <= 2;
+	int64_t era = (y >= 0 ? y : y - 399) / 400;
+	int64_t yoe = y - era * 400;
+	int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+	int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	return era * 146097 + doe - 719468;
+}
+
+int timekeep_utc_offset_min(int64_t utc_s, const char *tz_rule) {
+	struct tm t;
+	timekeep_local(utc_s, tz_rule, &t);
+	// Read the local clock reading as if it were UTC, and compare.
+	int64_t local_s = days_from_civil(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday) * 86400 + t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec;
+	return (int)((local_s - utc_s) / 60);
+}
+
 void timekeep_local(int64_t utc_s, const char *tz_rule, struct tm *local) {
 	setenv("TZ", tz_rule, 1);
 	tzset();

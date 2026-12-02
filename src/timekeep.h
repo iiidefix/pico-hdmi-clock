@@ -34,4 +34,8 @@ timekeep_status_t timekeep_status(const timekeep_t *tk, uint64_t mono_now_us, bo
 // Converts UTC seconds to local time with a POSIX time zone rule.
 void timekeep_local(int64_t utc_s, const char *tz_rule, struct tm *local);
 
+// Gives the local offset from UTC in minutes at that moment, with daylight-saving
+// time included. For example 60 for CET and 120 for CEST.
+int timekeep_utc_offset_min(int64_t utc_s, const char *tz_rule);
+
 #endif

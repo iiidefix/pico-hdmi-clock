@@ -13,7 +13,12 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds);
 // Draws the date below the time in ISO 8601 format: YYYY-MM-DD.
 void draw_date(uint32_t *fb, int year, int month, int day);
 
-// Draws a status label below the date. It knows the letters of the status texts.
+// Draws the time zone below the date: the zone name and the offset from UTC in
+// ISO 8601 form, for example "EUROPE/BERLIN  UTC+01:00". Pass NULL as the name
+// for a custom rule. Then only the offset shows.
+void draw_zone(uint32_t *fb, const char *name, int offset_min);
+
+// Draws a status label below the zone. It knows the letters of the status texts.
 void draw_label(uint32_t *fb, const char *text);
 
 #endif
