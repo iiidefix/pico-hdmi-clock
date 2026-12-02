@@ -1,0 +1,136 @@
+#include "draw.h"
+
+#include <string.h>
+
+#include "video.h"
+
+#define DIGIT_W 64
+#define DIGIT_H 128
+#define THICK 12
+#define COLON_W 24
+#define GAP 12
+#define TIME_W (6 * DIGIT_W + 2 * COLON_W + 7 * GAP)
+#define TIME_X ((VIDEO_WIDTH - TIME_W) / 2)
+#define TIME_Y 132
+
+// Segments of a digit: a top, b upper right, c lower right, d bottom,
+// e lower left, f upper left, g middle.
+#define SEG_A 0x01
+#define SEG_B 0x02
+#define SEG_C 0x04
+#define SEG_D 0x08
+#define SEG_E 0x10
+#define SEG_F 0x20
+#define SEG_G 0x40
+
+static const uint8_t digit_segments[10] = {
+	SEG_A | SEG_B | SEG_C | SEG_D | SEG_E | SEG_F,
+	SEG_B | SEG_C,
+	SEG_A | SEG_B | SEG_D | SEG_E | SEG_G,
+	SEG_A | SEG_B | SEG_C | SEG_D | SEG_G,
+	SEG_B | SEG_C | SEG_F | SEG_G,
+	SEG_A | SEG_C | SEG_D | SEG_F | SEG_G,
+	SEG_A | SEG_C | SEG_D | SEG_E | SEG_F | SEG_G,
+	SEG_A | SEG_B | SEG_C,
+	SEG_A | SEG_B | SEG_C | SEG_D | SEG_E | SEG_F | SEG_G,
+	SEG_A | SEG_B | SEG_C | SEG_D | SEG_F | SEG_G,
+};
+
+void draw_clear(uint32_t *fb) {
+	memset(fb, 0, VIDEO_HEIGHT * VIDEO_WORDS_PER_LINE * sizeof(uint32_t));
+}
+
+// Sets the pixels of a rectangle to white.
+static void fill_rect(uint32_t *fb, int x, int y, int w, int h) {
+	for (int row = y; row < y + h; row++) {
+		for (int col = x; col < x + w; col++) {
+			fb[row * VIDEO_WORDS_PER_LINE + col / 32] |= 1u << (col % 32);
+		}
+	}
+}
+
+static void draw_digit(uint32_t *fb, int x, int y, int digit) {
+	int half = (DIGIT_H - THICK) / 2;
+	// A negative digit is a dash.
+	uint8_t s = digit < 0 ? SEG_G : digit_segments[digit];
+	if (s & SEG_A) fill_rect(fb, x, y, DIGIT_W, THICK);
+	if (s & SEG_G) fill_rect(fb, x, y + half, DIGIT_W, THICK);
+	if (s & SEG_D) fill_rect(fb, x, y + DIGIT_H - THICK, DIGIT_W, THICK);
+	if (s & SEG_F) fill_rect(fb, x, y, THICK, half + THICK);
+	if (s & SEG_E) fill_rect(fb, x, y + half, THICK, DIGIT_H - half);
+	if (s & SEG_B) fill_rect(fb, x + DIGIT_W - THICK, y, THICK, half + THICK);
+	if (s & SEG_C) fill_rect(fb, x + DIGIT_W - THICK, y + half, THICK, DIGIT_H - half);
+}
+
+static void draw_colon(uint32_t *fb, int x, int y) {
+	int dot = COLON_W / 2;
+	int cx = x + (COLON_W - dot) / 2;
+	fill_rect(fb, cx, y + DIGIT_H / 4 - dot / 2, dot, dot);
+	fill_rect(fb, cx, y + DIGIT_H * 3 / 4 - dot / 2, dot, dot);
+}
+
+void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
+	// A negative hours value draws dashes: --:--:--
+	int digits[6] = {hours < 0 ? -1 : hours / 10, hours < 0 ? -1 : hours % 10, hours < 0 ? -1 : minutes / 10, hours < 0 ? -1 : minutes % 10, hours < 0 ? -1 : seconds / 10, hours < 0 ? -1 : seconds % 10};
+	int x = TIME_X;
+	for (int i = 0; i < 6; i++) {
+		draw_digit(fb, x, TIME_Y, digits[i]);
+		x += DIGIT_W + GAP;
+		if (i == 1 || i == 3) {
+			draw_colon(fb, x, TIME_Y);
+			x += COLON_W + GAP;
+		}
+	}
+}
+
+// 5x7 letters for the status label. Each row is 5 bits, leftmost pixel first.
+#define GLYPH_W 5
+#define GLYPH_H 7
+#define LABEL_SCALE 4
+#define LABEL_Y (TIME_Y + DIGIT_H + 40)
+
+static const struct {
+	char ch;
+	uint8_t rows[GLYPH_H];
+} glyphs[] = {
+	{'A', {0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11}},
+	{'C', {0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e}},
+	{'D', {0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e}},
+	{'E', {0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f}},
+	{'H', {0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11}},
+	{'I', {0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e}},
+	{'L', {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1f}},
+	{'N', {0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11}},
+	{'O', {0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e}},
+	{'R', {0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11}},
+	{'S', {0x0f, 0x10, 0x10, 0x0e, 0x01, 0x01, 0x1e}},
+	{'T', {0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+	{'Y', {0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04}},
+	{'Z', {0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f}},
+};
+
+static void draw_glyph(uint32_t *fb, int x, int y, char ch) {
+	for (size_t i = 0; i < sizeof glyphs / sizeof glyphs[0]; i++) {
+		if (glyphs[i].ch != ch) {
+			continue;
+		}
+		for (int row = 0; row < GLYPH_H; row++) {
+			for (int col = 0; col < GLYPH_W; col++) {
+				if (glyphs[i].rows[row] & (0x10 >> col)) {
+					fill_rect(fb, x + col * LABEL_SCALE, y + row * LABEL_SCALE, LABEL_SCALE, LABEL_SCALE);
+				}
+			}
+		}
+		return;
+	}
+}
+
+void draw_label(uint32_t *fb, const char *text) {
+	int advance = (GLYPH_W + 1) * LABEL_SCALE;
+	int width = (int)strlen(text) * advance - LABEL_SCALE;
+	int x = (VIDEO_WIDTH - width) / 2;
+	for (; *text; text++) {
+		draw_glyph(fb, x, LABEL_Y, *text);
+		x += advance;
+	}
+}

@@ -1,0 +1,37 @@
+#ifndef TIMEKEEP_H
+#define TIMEKEEP_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <time.h>
+
+// This module makes no SDK calls, so the host tests can run it.
+
+typedef enum {
+	STATUS_NOT_SYNCED,
+	STATUS_NORMAL,
+	STATUS_STALE,
+} timekeep_status_t;
+
+// The last NTP sync. Time between syncs counts from the monotonic timer.
+typedef struct {
+	bool synced;
+	int64_t utc_us_at_sync;
+	uint64_t mono_us_at_sync;
+} timekeep_t;
+
+// Stores a sync result. `mono_us` is the monotonic timer at that moment.
+void timekeep_record_sync(timekeep_t *tk, uint32_t utc_s, uint32_t utc_us, uint64_t mono_us);
+
+// Gives the UTC time in microseconds. Returns false before the first sync.
+bool timekeep_utc_us(const timekeep_t *tk, uint64_t mono_now_us, int64_t *utc_us);
+
+// Not synchronized: no sync yet, or the last sync is older than `max_age_s`.
+// Stale: the link is down, or the last sync is older than `resync_s` + 60 s.
+// Normal: otherwise.
+timekeep_status_t timekeep_status(const timekeep_t *tk, uint64_t mono_now_us, bool link_up, uint32_t resync_s, uint32_t max_age_s);
+
+// Converts UTC seconds to local time with a POSIX time zone rule.
+void timekeep_local(int64_t utc_s, const char *tz_rule, struct tm *local);
+
+#endif
