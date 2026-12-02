@@ -8,6 +8,7 @@
 #include "config.h"
 #include "hardware/watchdog.h"
 #include "pico/stdlib.h"
+#include "timekeep.h"
 #include "zones.h"
 
 typedef struct {
@@ -35,9 +36,11 @@ static const field_t fields[] = {
 #define FIELD_TZ 3
 #define ZONE_ROWS 14
 #define FIELD_COUNT (sizeof fields / sizeof fields[0])
-#define ITEM_SAVE FIELD_COUNT
-#define ITEM_QUIT (FIELD_COUNT + 1)
-#define ITEM_COUNT (FIELD_COUNT + 2)
+#define ITEM_SET_TIME FIELD_COUNT
+#define ITEM_SAVE (FIELD_COUNT + 1)
+#define ITEM_QUIT (FIELD_COUNT + 2)
+#define ITEM_COUNT (FIELD_COUNT + 3)
+#define TIME_TEXT_LEN 19 // YYYY-MM-DD HH:MM:SS
 
 typedef enum {
 	KEY_UP = 256,
@@ -65,6 +68,25 @@ static const char *message = "";
 // 0: no escape sequence, 1: got ESC, 2: got ESC [
 static int escape_state;
 static absolute_time_t escape_time;
+static menu_get_time_t get_time;
+static menu_set_time_t set_time;
+
+void menu_init(menu_get_time_t get, menu_set_time_t set) {
+	get_time = get;
+	set_time = set;
+}
+
+// Writes the current local time as ISO 8601 text. Returns false if the clock is not set.
+static bool current_time_text(char *out, size_t size) {
+	int64_t utc_s = get_time();
+	if (utc_s < 0) {
+		return false;
+	}
+	struct tm t;
+	timekeep_local(utc_s, zone_rule(config.tz_rule), &t);
+	snprintf(out, size, "%04d-%02d-%02d %02d:%02d:%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
+	return true;
+}
 
 static void *value_of(config_t *c, const field_t *f) {
 	return (char *)c + f->offset;
@@ -126,6 +148,14 @@ static void render(void) {
 			} else {
 				print_value(&fields[i]);
 			}
+		} else if (i == ITEM_SET_TIME) {
+			printf("%-18s", "Date and time");
+			char text[24];
+			if (on && mode == MODE_EDIT) {
+				printf("%.*s_", (int)edit_len, edit);
+			} else {
+				printf("%s", current_time_text(text, sizeof text) ? text : "(not set)");
+			}
 		} else {
 			printf(i == ITEM_SAVE ? "Save and reboot" : "Quit without saving");
 		}
@@ -145,6 +175,16 @@ static void close_menu(const char *text) {
 }
 
 static void start_edit(void) {
+	if (selected == ITEM_SET_TIME) {
+		// The current local time is the start. Without a time, a generic one.
+		if (!current_time_text(edit, sizeof edit)) {
+			strcpy(edit, "2026-01-01 00:00:00");
+		}
+		edit_len = strlen(edit);
+		mode = MODE_EDIT;
+		message = "Local time in the zone now in use. Applies at once; not saved.";
+		return;
+	}
 	const field_t *f = &fields[selected];
 	if (selected == FIELD_TZ) {
 		// A custom rule starts from the rule of the current zone.
@@ -164,8 +204,16 @@ static void start_edit(void) {
 
 // Checks the typed value and stores it in the draft. Returns an error text or NULL.
 static const char *accept_edit(void) {
-	const field_t *f = &fields[selected];
 	edit[edit_len] = 0;
+	if (selected == ITEM_SET_TIME) {
+		int64_t utc_s;
+		if (!timekeep_parse_local(edit, zone_rule(config.tz_rule), &utc_s)) {
+			return "Use YYYY-MM-DD HH:MM:SS, for example 2026-12-02 18:30:00.";
+		}
+		set_time(utc_s);
+		return NULL;
+	}
+	const field_t *f = &fields[selected];
 	if (f->is_number) {
 		unsigned long n = strtoul(edit, NULL, 10);
 		if (edit_len == 0 || n < f->min || n > f->max) {
@@ -244,8 +292,9 @@ static void handle_list_key(int key) {
 }
 
 static void handle_edit_key(int key) {
-	const field_t *f = &fields[selected];
-	size_t max_len = f->is_number ? 9 : f->size - 1;
+	bool is_time = selected == ITEM_SET_TIME;
+	const field_t *f = &fields[is_time ? 0 : selected]; // Unused for the time.
+	size_t max_len = is_time ? TIME_TEXT_LEN : f->is_number ? 9 : f->size - 1;
 	if (key == KEY_ESC) {
 		mode = MODE_LIST;
 		message = "Cancelled.";
@@ -253,14 +302,14 @@ static void handle_edit_key(int key) {
 		message = accept_edit();
 		if (!message) {
 			mode = MODE_LIST;
-			message = "Changed. Choose \"Save and reboot\" to keep it.";
+			message = is_time ? "Time set. It applies at once and is not saved." : "Changed. Choose \"Save and reboot\" to keep it.";
 		}
 	} else if (key == 127 || key == 8) {
 		if (edit_len > 0) {
 			edit_len--;
 		}
 	} else if (key >= 0x20 && key < 0x7f && edit_len < max_len) {
-		if (!f->is_number || (key >= '0' && key <= '9')) {
+		if (is_time || !f->is_number || (key >= '0' && key <= '9')) {
 			edit[edit_len++] = (char)key;
 		}
 	}

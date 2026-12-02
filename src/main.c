@@ -21,6 +21,16 @@ static void on_sync(uint32_t utc_s, uint32_t utc_us, uint64_t mono_us) {
 	LOG("sync: utc %lu.%06lu\n", (unsigned long)utc_s, (unsigned long)utc_us);
 }
 
+// The settings menu reads and sets the clock through these.
+static int64_t menu_get_utc(void) {
+	int64_t utc_us;
+	return timekeep_utc_us(&clock_state, time_us_64(), &utc_us) ? utc_us / 1000000 : -1;
+}
+
+static void menu_set_utc(int64_t utc_s) {
+	timekeep_record_sync(&clock_state, (uint32_t)utc_s, 0, time_us_64());
+}
+
 static const char *status_label(timekeep_status_t status) {
 	switch (status) {
 	case STATUS_STALE:
@@ -45,6 +55,7 @@ int main(void) {
 	multicore_launch_core1(video_run);
 	video_present();
 
+	menu_init(menu_get_utc, menu_set_utc);
 	if (!net_init(on_sync)) {
 		LOG("wifi: init failed\n");
 	}

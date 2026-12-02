@@ -38,4 +38,9 @@ void timekeep_local(int64_t utc_s, const char *tz_rule, struct tm *local);
 // time included. For example 60 for CET and 120 for CEST.
 int timekeep_utc_offset_min(int64_t utc_s, const char *tz_rule);
 
+// Reads a local date and time as "YYYY-MM-DD HH:MM:SS" (ISO 8601, a "T" may replace
+// the space) in the time zone of the rule, and gives the UTC seconds. Returns false
+// if the text has another format or the date does not exist.
+bool timekeep_parse_local(const char *text, const char *tz_rule, int64_t *utc_s);
+
 #endif
