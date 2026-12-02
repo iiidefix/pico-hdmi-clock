@@ -1,5 +1,6 @@
 #include "draw.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "video.h"
@@ -83,16 +84,30 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 	}
 }
 
-// 5x7 letters for the status label. Each row is 5 bits, leftmost pixel first.
+// 5x7 letters and digits for the date and the status label. Each row is 5 bits,
+// leftmost pixel first.
 #define GLYPH_W 5
 #define GLYPH_H 7
+#define DATE_SCALE 6
+#define DATE_Y (TIME_Y + DIGIT_H + 36)
 #define LABEL_SCALE 4
-#define LABEL_Y (TIME_Y + DIGIT_H + 40)
+#define LABEL_Y 380
 
 static const struct {
 	char ch;
 	uint8_t rows[GLYPH_H];
 } glyphs[] = {
+	{'-', {0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00}},
+	{'0', {0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e}},
+	{'1', {0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e}},
+	{'2', {0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f}},
+	{'3', {0x1f, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0e}},
+	{'4', {0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02}},
+	{'5', {0x1f, 0x10, 0x1e, 0x01, 0x01, 0x11, 0x0e}},
+	{'6', {0x06, 0x08, 0x10, 0x1e, 0x11, 0x11, 0x0e}},
+	{'7', {0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
+	{'8', {0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e}},
+	{'9', {0x0e, 0x11, 0x11, 0x0f, 0x01, 0x02, 0x0c}},
 	{'A', {0x0e, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11}},
 	{'C', {0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e}},
 	{'D', {0x1e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1e}},
@@ -109,7 +124,7 @@ static const struct {
 	{'Z', {0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f}},
 };
 
-static void draw_glyph(uint32_t *fb, int x, int y, char ch) {
+static void draw_glyph(uint32_t *fb, int x, int y, int scale, char ch) {
 	for (size_t i = 0; i < sizeof glyphs / sizeof glyphs[0]; i++) {
 		if (glyphs[i].ch != ch) {
 			continue;
@@ -117,7 +132,7 @@ static void draw_glyph(uint32_t *fb, int x, int y, char ch) {
 		for (int row = 0; row < GLYPH_H; row++) {
 			for (int col = 0; col < GLYPH_W; col++) {
 				if (glyphs[i].rows[row] & (0x10 >> col)) {
-					fill_rect(fb, x + col * LABEL_SCALE, y + row * LABEL_SCALE, LABEL_SCALE, LABEL_SCALE);
+					fill_rect(fb, x + col * scale, y + row * scale, scale, scale);
 				}
 			}
 		}
@@ -125,12 +140,23 @@ static void draw_glyph(uint32_t *fb, int x, int y, char ch) {
 	}
 }
 
-void draw_label(uint32_t *fb, const char *text) {
-	int advance = (GLYPH_W + 1) * LABEL_SCALE;
-	int width = (int)strlen(text) * advance - LABEL_SCALE;
+// Draws a text centered on the screen.
+static void draw_text(uint32_t *fb, int y, int scale, const char *text) {
+	int advance = (GLYPH_W + 1) * scale;
+	int width = (int)strlen(text) * advance - scale;
 	int x = (VIDEO_WIDTH - width) / 2;
 	for (; *text; text++) {
-		draw_glyph(fb, x, LABEL_Y, *text);
+		draw_glyph(fb, x, y, scale, *text);
 		x += advance;
 	}
+}
+
+void draw_date(uint32_t *fb, int year, int month, int day) {
+	char text[16];
+	snprintf(text, sizeof text, "%04d-%02d-%02d", year, month, day);
+	draw_text(fb, DATE_Y, DATE_SCALE, text);
+}
+
+void draw_label(uint32_t *fb, const char *text) {
+	draw_text(fb, LABEL_Y, LABEL_SCALE, text);
 }

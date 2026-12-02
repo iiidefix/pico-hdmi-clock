@@ -8,7 +8,10 @@
 #include "pico/stdlib.h"
 
 #define CONFIG_MAGIC 0x434c4b31u // "CLK1"
-#define CONFIG_OFFSET (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE)
+// The second to last sector. The last sector is not safe: the UF2 file has an extra
+// block at the end of the 16 MB flash window (the RP2350-E10 workaround), and the
+// 4 MB flash repeats through that window, so that block lands in the last sector.
+#define CONFIG_OFFSET (PICO_FLASH_SIZE_BYTES - 2 * FLASH_SECTOR_SIZE)
 
 _Static_assert(sizeof(config_t) <= FLASH_PAGE_SIZE, "the settings must fit in one flash page");
 

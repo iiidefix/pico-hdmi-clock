@@ -5,14 +5,14 @@
 #include <stdint.h>
 
 // Settings that the user can change over the USB serial menu. They live in the
-// last flash sector and survive power cycles and firmware updates. Without
+// second to last flash sector and survive power cycles and firmware updates. Without
 // saved settings, the build-time values are the defaults.
 typedef struct {
 	uint32_t magic;
 	char ssid[33];
 	char password[64];
 	char ntp_server[64];
-	char tz_rule[48];
+	char tz_rule[48]; // a zone name from zones.c, or a custom POSIX rule
 	uint32_t resync_interval_s;
 	uint32_t max_sync_age_s;
 	uint32_t crc;

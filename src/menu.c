@@ -8,6 +8,7 @@
 #include "config.h"
 #include "hardware/watchdog.h"
 #include "pico/stdlib.h"
+#include "zones.h"
 
 typedef struct {
 	const char *label;
@@ -26,11 +27,13 @@ static const field_t fields[] = {
 	{"Wi-Fi SSID", false, offsetof(config_t, ssid), sizeof((config_t *)0)->ssid, 1, 0, true, false, false, ""},
 	{"Wi-Fi password", false, offsetof(config_t, password), sizeof((config_t *)0)->password, 8, 0, true, true, false, ""},
 	{"NTP server", false, offsetof(config_t, ntp_server), sizeof((config_t *)0)->ntp_server, 1, 0, false, false, true, ""},
-	{"Time zone rule", false, offsetof(config_t, tz_rule), sizeof((config_t *)0)->tz_rule, 1, 0, false, false, true, ""},
+	{"Time zone", false, offsetof(config_t, tz_rule), sizeof((config_t *)0)->tz_rule, 1, 0, false, false, true, ""},
 	{"Re-sync interval", true, offsetof(config_t, resync_interval_s), 0, 15, 86400, false, false, false, " s"},
 	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s"},
 };
 
+#define FIELD_TZ 3
+#define ZONE_ROWS 14
 #define FIELD_COUNT (sizeof fields / sizeof fields[0])
 #define ITEM_SAVE FIELD_COUNT
 #define ITEM_QUIT (FIELD_COUNT + 1)
@@ -46,6 +49,7 @@ typedef enum {
 	MODE_CLOSED,
 	MODE_LIST,
 	MODE_EDIT,
+	MODE_ZONE,
 } menu_mode_t;
 
 #define ESC_WAIT_US 50000
@@ -53,6 +57,8 @@ typedef enum {
 static menu_mode_t mode = MODE_CLOSED;
 static config_t draft;
 static size_t selected;
+// Row 0 of the zone picker is the custom rule, row i + 1 is zones[i].
+static size_t zone_row;
 static char edit[64];
 static size_t edit_len;
 static const char *message = "";
@@ -81,7 +87,32 @@ static void print_value(const field_t *f) {
 	}
 }
 
+static void render_zones(void) {
+	printf("\x1b[2J\x1b[H");
+	printf("Pico HDMI clock - choose a time zone\r\n");
+	printf("====================================\r\n\r\n");
+	size_t first = zone_row < ZONE_ROWS / 2 ? 0 : zone_row - ZONE_ROWS / 2;
+	if (first + ZONE_ROWS > zone_count + 1) {
+		first = zone_count + 1 > ZONE_ROWS ? zone_count + 1 - ZONE_ROWS : 0;
+	}
+	for (size_t row = first; row < first + ZONE_ROWS && row <= zone_count; row++) {
+		bool on = row == zone_row;
+		printf(on ? "\x1b[7m> " : "  ");
+		if (row == 0) {
+			printf("Custom POSIX rule...");
+		} else {
+			printf("%-32s%s", zones[row - 1].name, zones[row - 1].rule);
+		}
+		printf("\x1b[0m\r\n");
+	}
+	printf("\r\nUp/Down: move   Enter: choose   Esc: cancel\r\n");
+}
+
 static void render(void) {
+	if (mode == MODE_ZONE) {
+		render_zones();
+		return;
+	}
 	printf("\x1b[2J\x1b[H");
 	printf("Pico HDMI clock - configuration\r\n");
 	printf("===============================\r\n\r\n");
@@ -115,7 +146,12 @@ static void close_menu(const char *text) {
 
 static void start_edit(void) {
 	const field_t *f = &fields[selected];
-	if (f->is_number) {
+	if (selected == FIELD_TZ) {
+		// A custom rule starts from the rule of the current zone.
+		const char *rule = zone_rule(draft.tz_rule);
+		edit_len = strlen(rule);
+		memcpy(edit, rule, edit_len);
+	} else if (f->is_number) {
 		edit_len = (size_t)snprintf(edit, sizeof edit, "%lu", (unsigned long)*(uint32_t *)value_of(&draft, f));
 	} else {
 		edit_len = strlen(value_of(&draft, f));
@@ -186,7 +222,18 @@ static void handle_list_key(int key) {
 			close_menu("Menu closed. Nothing saved.");
 			return;
 		}
-		start_edit();
+		if (selected == FIELD_TZ) {
+			zone_row = 0;
+			for (size_t i = 0; i < zone_count; i++) {
+				if (strcmp(zones[i].name, draft.tz_rule) == 0) {
+					zone_row = i + 1;
+				}
+			}
+			mode = MODE_ZONE;
+			message = "";
+		} else {
+			start_edit();
+		}
 		break;
 	case 'q':
 	case KEY_ESC:
@@ -220,6 +267,35 @@ static void handle_edit_key(int key) {
 	render();
 }
 
+static void handle_zone_key(int key) {
+	switch (key) {
+	case KEY_UP:
+	case 'k':
+		zone_row = (zone_row + zone_count) % (zone_count + 1);
+		break;
+	case KEY_DOWN:
+	case 'j':
+		zone_row = (zone_row + 1) % (zone_count + 1);
+		break;
+	case '\r':
+	case '\n':
+		if (zone_row == 0) {
+			start_edit();
+			render();
+			return;
+		}
+		strcpy(draft.tz_rule, zones[zone_row - 1].name);
+		mode = MODE_LIST;
+		message = "Changed. Choose \"Save and reboot\" to keep it.";
+		break;
+	case KEY_ESC:
+		mode = MODE_LIST;
+		message = "Cancelled.";
+		break;
+	}
+	render();
+}
+
 static void handle_key(int key) {
 	if (mode == MODE_CLOSED) {
 		draft = config;
@@ -229,6 +305,8 @@ static void handle_key(int key) {
 		render();
 	} else if (mode == MODE_LIST) {
 		handle_list_key(key);
+	} else if (mode == MODE_ZONE) {
+		handle_zone_key(key);
 	} else {
 		handle_edit_key(key);
 	}

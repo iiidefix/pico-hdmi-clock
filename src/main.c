@@ -12,6 +12,7 @@
 #include "net.h"
 #include "timekeep.h"
 #include "video.h"
+#include "zones.h"
 
 static timekeep_t clock_state;
 
@@ -64,9 +65,12 @@ int main(void) {
 			draw_clear(fb);
 			struct tm local = {.tm_hour = -1};
 			if (second >= 0) {
-				timekeep_local(second, config.tz_rule, &local);
+				timekeep_local(second, zone_rule(config.tz_rule), &local);
 			}
 			draw_time(fb, local.tm_hour, local.tm_min, local.tm_sec);
+			if (second >= 0) {
+				draw_date(fb, local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
+			}
 			draw_label(fb, status_label(status));
 			video_present();
 

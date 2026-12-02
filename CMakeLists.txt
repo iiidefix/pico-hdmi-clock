@@ -15,6 +15,7 @@ add_executable(pico_hdmi_clock
 	src/net.c
 	src/timekeep.c
 	src/video.c
+	src/zones.c
 )
 
 target_include_directories(pico_hdmi_clock PRIVATE src)
@@ -25,7 +26,7 @@ target_include_directories(pico_hdmi_clock PRIVATE src)
 set(WIFI_SSID "" CACHE STRING "Default Wi-Fi network name (empty: set it in the menu)")
 set(WIFI_PASSWORD "" CACHE STRING "Default Wi-Fi password")
 set(NTP_SERVER "pool.ntp.org" CACHE STRING "NTP server name")
-set(TZ_RULE "UTC0" CACHE STRING "POSIX time zone rule")
+set(TZ_RULE "UTC" CACHE STRING "Time zone: a name from src/zones.c or a POSIX rule")
 set(RESYNC_INTERVAL_S 3600 CACHE STRING "Seconds between NTP syncs")
 set(MAX_SYNC_AGE_S 86400 CACHE STRING "Seconds after which the last sync counts as lost")
 target_compile_definitions(pico_hdmi_clock PRIVATE
