@@ -39,12 +39,15 @@
 #define TCP_SND_QUEUELEN ((4 * (TCP_SND_BUF) + (TCP_MSS - 1)) / (TCP_MSS))
 
 // SNTP. The server is a name, so DNS must resolve it. The update delay is the
-// re-sync interval in milliseconds (lwIP requires at least 15 s).
+// re-sync interval in milliseconds. The menu limits it to 15 s or more, which
+// lwIP requires, so lwIP's build-time check is off.
 void net_sntp_hook(uint32_t utc_s, uint32_t utc_us);
+uint32_t net_sntp_update_delay_ms(void);
 #define SNTP_SERVER_DNS 1
 #define SNTP_MAX_SERVERS 1
 #define SNTP_STARTUP_DELAY 0
-#define SNTP_UPDATE_DELAY (RESYNC_INTERVAL_S * 1000)
+#define SNTP_SUPPRESS_DELAY_CHECK 1
+#define SNTP_UPDATE_DELAY net_sntp_update_delay_ms()
 #define SNTP_SET_SYSTEM_TIME_US(sec, us) net_sntp_hook((sec), (us))
 
 #endif

@@ -8,8 +8,10 @@ project(pico_hdmi_clock C CXX ASM)
 pico_sdk_init()
 
 add_executable(pico_hdmi_clock
+	src/config.c
 	src/draw.c
 	src/main.c
+	src/menu.c
 	src/net.c
 	src/timekeep.c
 	src/video.c
@@ -17,13 +19,13 @@ add_executable(pico_hdmi_clock
 
 target_include_directories(pico_hdmi_clock PRIVATE src)
 
-# Build-time settings. Pass them as CMake variables, for example
-# -DWIFI_SSID=name -DWIFI_PASSWORD=secret. CMake keeps them in build/CMakeCache.txt.
-if(NOT WIFI_SSID OR NOT WIFI_PASSWORD)
-	message(FATAL_ERROR "Set WIFI_SSID and WIFI_PASSWORD, for example: make CMAKE_FLAGS=\"-DWIFI_SSID=name -DWIFI_PASSWORD=secret\"")
-endif()
+# Default settings. The USB serial menu overrides them and keeps its own values in
+# flash. Pass them as CMake variables, for example -DNTP_SERVER=time.example.org.
+# A Wi-Fi password given here ends up in build/CMakeCache.txt.
+set(WIFI_SSID "" CACHE STRING "Default Wi-Fi network name (empty: set it in the menu)")
+set(WIFI_PASSWORD "" CACHE STRING "Default Wi-Fi password")
 set(NTP_SERVER "pool.ntp.org" CACHE STRING "NTP server name")
-set(TZ_RULE "CET-1CEST,M3.5.0,M10.5.0/3" CACHE STRING "POSIX time zone rule")
+set(TZ_RULE "UTC0" CACHE STRING "POSIX time zone rule")
 set(RESYNC_INTERVAL_S 3600 CACHE STRING "Seconds between NTP syncs")
 set(MAX_SYNC_AGE_S 86400 CACHE STRING "Seconds after which the last sync counts as lost")
 target_compile_definitions(pico_hdmi_clock PRIVATE
@@ -38,7 +40,9 @@ target_compile_definitions(pico_hdmi_clock PRIVATE
 target_link_libraries(pico_hdmi_clock PRIVATE
 	hardware_dma
 	hardware_vreg
+	hardware_watchdog
 	pico_cyw43_arch_lwip_poll
+	pico_flash
 	pico_lwip_sntp
 	pico_multicore
 	pico_stdlib

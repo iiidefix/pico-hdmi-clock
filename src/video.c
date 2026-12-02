@@ -9,6 +9,7 @@
 #include "hardware/structs/hstx_fifo.h"
 #include "hardware/sync.h"
 #include "hardware/vreg.h"
+#include "pico/multicore.h"
 #include "pico/stdlib.h"
 
 // Timing for 640x480 at 60 Hz. The pixel clock is 25.2 MHz (126 MHz / 5).
@@ -163,6 +164,8 @@ static void dma_init(void) {
 }
 
 void video_run(void) {
+	// Lets core 0 stop this core while it writes the flash.
+	multicore_lockout_victim_init();
 	hstx_init();
 	dma_init();
 	while (true) {

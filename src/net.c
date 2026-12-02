@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 
+#include "config.h"
+#include "log.h"
 #include "lwip/apps/sntp.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
@@ -15,8 +17,17 @@ static absolute_time_t last_attempt;
 
 static void join(void) {
 	last_attempt = get_absolute_time();
-	int err = cyw43_arch_wifi_connect_async(WIFI_SSID, WIFI_PASSWORD, CYW43_AUTH_WPA2_MIXED_PSK);
-	printf("wifi: join %s (error %d)\n", WIFI_SSID, err);
+	if (!config.ssid[0]) {
+		LOG("wifi: no SSID set\n");
+		return;
+	}
+	int err = cyw43_arch_wifi_connect_async(config.ssid, config.password, CYW43_AUTH_WPA2_MIXED_PSK);
+	LOG("wifi: join %s (error %d)\n", config.ssid, err);
+}
+
+// lwIP asks for the re-sync interval each time it schedules a request.
+uint32_t net_sntp_update_delay_ms(void) {
+	return config.resync_interval_s * 1000;
 }
 
 // lwIP calls this in the main loop, from cyw43_arch_poll().
@@ -31,7 +42,7 @@ bool net_init(net_sync_callback_t on_sync) {
 	}
 	cyw43_arch_enable_sta_mode();
 	sntp_setoperatingmode(SNTP_OPMODE_POLL);
-	sntp_setservername(0, NTP_SERVER);
+	sntp_setservername(0, config.ntp_server);
 	join();
 	return true;
 }
@@ -42,7 +53,7 @@ void net_poll(void) {
 	bool up = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP;
 	if (up != link_up) {
 		link_up = up;
-		printf("wifi: link %s\n", up ? "up" : "down");
+		LOG("wifi: link %s\n", up ? "up" : "down");
 		if (up) {
 			// A fresh start syncs at once instead of waiting for a retry timer.
 			if (sntp_ready) {

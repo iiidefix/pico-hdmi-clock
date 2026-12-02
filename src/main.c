@@ -5,7 +5,10 @@
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 
+#include "config.h"
 #include "draw.h"
+#include "log.h"
+#include "menu.h"
 #include "net.h"
 #include "timekeep.h"
 #include "video.h"
@@ -14,7 +17,7 @@ static timekeep_t clock_state;
 
 static void on_sync(uint32_t utc_s, uint32_t utc_us, uint64_t mono_us) {
 	timekeep_record_sync(&clock_state, utc_s, utc_us, mono_us);
-	printf("sync: utc %lu.%06lu\n", (unsigned long)utc_s, (unsigned long)utc_us);
+	LOG("sync: utc %lu.%06lu\n", (unsigned long)utc_s, (unsigned long)utc_us);
 }
 
 static const char *status_label(timekeep_status_t status) {
@@ -35,22 +38,24 @@ int main(void) {
 	set_sys_clock_khz(126000, true);
 
 	stdio_init_all();
+	config_load();
 
 	draw_clear(video_back_buffer());
 	multicore_launch_core1(video_run);
 	video_present();
 
 	if (!net_init(on_sync)) {
-		printf("wifi: init failed\n");
+		LOG("wifi: init failed\n");
 	}
 
 	int64_t shown_second = -2;
 	timekeep_status_t shown_status = -1;
 	while (true) {
 		net_poll();
+		menu_poll();
 
 		uint64_t now = time_us_64();
-		timekeep_status_t status = timekeep_status(&clock_state, now, net_link_up(), RESYNC_INTERVAL_S, MAX_SYNC_AGE_S);
+		timekeep_status_t status = timekeep_status(&clock_state, now, net_link_up(), config.resync_interval_s, config.max_sync_age_s);
 		int64_t utc_us;
 		int64_t second = timekeep_utc_us(&clock_state, now, &utc_us) ? utc_us / 1000000 : -1;
 
@@ -59,17 +64,17 @@ int main(void) {
 			draw_clear(fb);
 			struct tm local = {.tm_hour = -1};
 			if (second >= 0) {
-				timekeep_local(second, TZ_RULE, &local);
+				timekeep_local(second, config.tz_rule, &local);
 			}
 			draw_time(fb, local.tm_hour, local.tm_min, local.tm_sec);
 			draw_label(fb, status_label(status));
 			video_present();
 
 			if (status != shown_status) {
-				printf("status: %s\n", status == STATUS_NORMAL ? "normal" : status == STATUS_STALE ? "stale" : "not synchronized");
+				LOG("status: %s\n", status == STATUS_NORMAL ? "normal" : status == STATUS_STALE ? "stale" : "not synchronized");
 			}
 			if (second >= 0 && second != shown_second) {
-				printf("shown %02d:%02d:%02d\n", local.tm_hour, local.tm_min, local.tm_sec);
+				LOG("shown %02d:%02d:%02d\n", local.tm_hour, local.tm_min, local.tm_sec);
 			}
 			shown_second = second;
 			shown_status = status;

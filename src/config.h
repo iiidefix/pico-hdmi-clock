@@ -1,0 +1,33 @@
+#ifndef CONFIG_H
+#define CONFIG_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+// Settings that the user can change over the USB serial menu. They live in the
+// last flash sector and survive power cycles and firmware updates. Without
+// saved settings, the build-time values are the defaults.
+typedef struct {
+	uint32_t magic;
+	char ssid[33];
+	char password[64];
+	char ntp_server[64];
+	char tz_rule[48];
+	uint32_t resync_interval_s;
+	uint32_t max_sync_age_s;
+	uint32_t crc;
+} config_t;
+
+// The settings in use. config_load() fills them.
+extern config_t config;
+
+// Loads the saved settings, or the build-time defaults if none are valid.
+void config_load(void);
+
+// Returns an error text if the settings can't work together, or NULL.
+const char *config_check(const config_t *c);
+
+// Writes the settings to flash. Returns false if the write fails.
+bool config_save(const config_t *c);
+
+#endif

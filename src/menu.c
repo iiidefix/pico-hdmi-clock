@@ -1,0 +1,279 @@
+#include "menu.h"
+
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "config.h"
+#include "hardware/watchdog.h"
+#include "pico/stdlib.h"
+
+typedef struct {
+	const char *label;
+	bool is_number;
+	size_t offset; // of the value inside config_t
+	size_t size; // text: buffer size with the end mark
+	uint32_t min; // text: shortest length, number: smallest value
+	uint32_t max; // number: largest value
+	bool optional; // text: may be empty
+	bool secret; // text: shown as stars in the list
+	bool no_space; // text: must not contain spaces
+	const char *unit;
+} field_t;
+
+static const field_t fields[] = {
+	{"Wi-Fi SSID", false, offsetof(config_t, ssid), sizeof((config_t *)0)->ssid, 1, 0, true, false, false, ""},
+	{"Wi-Fi password", false, offsetof(config_t, password), sizeof((config_t *)0)->password, 8, 0, true, true, false, ""},
+	{"NTP server", false, offsetof(config_t, ntp_server), sizeof((config_t *)0)->ntp_server, 1, 0, false, false, true, ""},
+	{"Time zone rule", false, offsetof(config_t, tz_rule), sizeof((config_t *)0)->tz_rule, 1, 0, false, false, true, ""},
+	{"Re-sync interval", true, offsetof(config_t, resync_interval_s), 0, 15, 86400, false, false, false, " s"},
+	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s"},
+};
+
+#define FIELD_COUNT (sizeof fields / sizeof fields[0])
+#define ITEM_SAVE FIELD_COUNT
+#define ITEM_QUIT (FIELD_COUNT + 1)
+#define ITEM_COUNT (FIELD_COUNT + 2)
+
+typedef enum {
+	KEY_UP = 256,
+	KEY_DOWN,
+	KEY_ESC,
+} special_key_t;
+
+typedef enum {
+	MODE_CLOSED,
+	MODE_LIST,
+	MODE_EDIT,
+} menu_mode_t;
+
+#define ESC_WAIT_US 50000
+
+static menu_mode_t mode = MODE_CLOSED;
+static config_t draft;
+static size_t selected;
+static char edit[64];
+static size_t edit_len;
+static const char *message = "";
+// 0: no escape sequence, 1: got ESC, 2: got ESC [
+static int escape_state;
+static absolute_time_t escape_time;
+
+static void *value_of(config_t *c, const field_t *f) {
+	return (char *)c + f->offset;
+}
+
+static void print_value(const field_t *f) {
+	if (f->is_number) {
+		printf("%lu%s", (unsigned long)*(uint32_t *)value_of(&draft, f), f->unit);
+		return;
+	}
+	const char *text = value_of(&draft, f);
+	if (!text[0]) {
+		printf("(not set)");
+	} else if (f->secret) {
+		for (size_t i = 0; text[i]; i++) {
+			putchar('*');
+		}
+	} else {
+		printf("%s", text);
+	}
+}
+
+static void render(void) {
+	printf("\x1b[2J\x1b[H");
+	printf("Pico HDMI clock - configuration\r\n");
+	printf("===============================\r\n\r\n");
+	for (size_t i = 0; i < ITEM_COUNT; i++) {
+		bool on = i == selected;
+		printf(on ? "\x1b[7m> " : "  ");
+		if (i < FIELD_COUNT) {
+			printf("%-18s", fields[i].label);
+			if (on && mode == MODE_EDIT) {
+				printf("%.*s_", (int)edit_len, edit);
+			} else {
+				print_value(&fields[i]);
+			}
+		} else {
+			printf(i == ITEM_SAVE ? "Save and reboot" : "Quit without saving");
+		}
+		printf("\x1b[0m\r\n");
+	}
+	printf("\r\n%s\r\n\r\n", message);
+	if (mode == MODE_EDIT) {
+		printf("Type the new value.  Enter: accept   Esc: cancel\r\n");
+	} else {
+		printf("Up/Down: move   Enter: edit or select   q: quit\r\n");
+	}
+}
+
+static void close_menu(const char *text) {
+	mode = MODE_CLOSED;
+	printf("\x1b[2J\x1b[H%s\r\n", text);
+}
+
+static void start_edit(void) {
+	const field_t *f = &fields[selected];
+	if (f->is_number) {
+		edit_len = (size_t)snprintf(edit, sizeof edit, "%lu", (unsigned long)*(uint32_t *)value_of(&draft, f));
+	} else {
+		edit_len = strlen(value_of(&draft, f));
+		memcpy(edit, value_of(&draft, f), edit_len);
+	}
+	edit[edit_len] = 0;
+	mode = MODE_EDIT;
+	message = "";
+}
+
+// Checks the typed value and stores it in the draft. Returns an error text or NULL.
+static const char *accept_edit(void) {
+	const field_t *f = &fields[selected];
+	edit[edit_len] = 0;
+	if (f->is_number) {
+		unsigned long n = strtoul(edit, NULL, 10);
+		if (edit_len == 0 || n < f->min || n > f->max) {
+			return "The value is out of range.";
+		}
+		*(uint32_t *)value_of(&draft, f) = (uint32_t)n;
+		return NULL;
+	}
+	if (edit_len == 0 ? !f->optional : edit_len < f->min) {
+		return f->secret ? "A Wi-Fi password needs 8 to 63 characters." : "The text is too short.";
+	}
+	if (f->no_space && strchr(edit, ' ')) {
+		return "The text must not contain spaces.";
+	}
+	memcpy(value_of(&draft, f), edit, edit_len + 1);
+	return NULL;
+}
+
+static void save_and_reboot(void) {
+	message = config_check(&draft);
+	if (message) {
+		render();
+		return;
+	}
+	if (!config_save(&draft)) {
+		message = "Writing to flash failed.";
+		render();
+		return;
+	}
+	close_menu("Saved. Rebooting...");
+	sleep_ms(300);
+	watchdog_reboot(0, 0, 10);
+}
+
+static void handle_list_key(int key) {
+	switch (key) {
+	case KEY_UP:
+	case 'k':
+		selected = (selected + ITEM_COUNT - 1) % ITEM_COUNT;
+		message = "";
+		break;
+	case KEY_DOWN:
+	case 'j':
+		selected = (selected + 1) % ITEM_COUNT;
+		message = "";
+		break;
+	case '\r':
+	case '\n':
+		if (selected == ITEM_SAVE) {
+			save_and_reboot();
+			return;
+		}
+		if (selected == ITEM_QUIT) {
+			close_menu("Menu closed. Nothing saved.");
+			return;
+		}
+		start_edit();
+		break;
+	case 'q':
+	case KEY_ESC:
+		close_menu("Menu closed. Nothing saved.");
+		return;
+	}
+	render();
+}
+
+static void handle_edit_key(int key) {
+	const field_t *f = &fields[selected];
+	size_t max_len = f->is_number ? 9 : f->size - 1;
+	if (key == KEY_ESC) {
+		mode = MODE_LIST;
+		message = "Cancelled.";
+	} else if (key == '\r' || key == '\n') {
+		message = accept_edit();
+		if (!message) {
+			mode = MODE_LIST;
+			message = "Changed. Choose \"Save and reboot\" to keep it.";
+		}
+	} else if (key == 127 || key == 8) {
+		if (edit_len > 0) {
+			edit_len--;
+		}
+	} else if (key >= 0x20 && key < 0x7f && edit_len < max_len) {
+		if (!f->is_number || (key >= '0' && key <= '9')) {
+			edit[edit_len++] = (char)key;
+		}
+	}
+	render();
+}
+
+static void handle_key(int key) {
+	if (mode == MODE_CLOSED) {
+		draft = config;
+		selected = 0;
+		message = "";
+		mode = MODE_LIST;
+		render();
+	} else if (mode == MODE_LIST) {
+		handle_list_key(key);
+	} else {
+		handle_edit_key(key);
+	}
+}
+
+// Turns the raw bytes into keys. The arrow keys send ESC [ A and ESC [ B.
+static void handle_byte(int c) {
+	if (escape_state == 1) {
+		if (c == '[' || c == 'O') {
+			escape_state = 2;
+			return;
+		}
+		escape_state = 0;
+		handle_key(KEY_ESC);
+	} else if (escape_state == 2) {
+		if (c >= '@') { // The last byte of the sequence.
+			escape_state = 0;
+			if (c == 'A') {
+				handle_key(KEY_UP);
+			} else if (c == 'B') {
+				handle_key(KEY_DOWN);
+			}
+		}
+		return;
+	}
+	if (c == 0x1b) {
+		escape_state = 1;
+		escape_time = get_absolute_time();
+		return;
+	}
+	handle_key(c);
+}
+
+void menu_poll(void) {
+	int c;
+	while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+		handle_byte(c);
+	}
+	// A lone ESC key has no bytes after it.
+	if (escape_state == 1 && absolute_time_diff_us(escape_time, get_absolute_time()) > ESC_WAIT_US) {
+		escape_state = 0;
+		handle_key(KEY_ESC);
+	}
+}
+
+bool menu_is_open(void) {
+	return mode != MODE_CLOSED;
+}
