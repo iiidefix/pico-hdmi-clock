@@ -5,6 +5,9 @@
 #include "hardware/vreg.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
+#ifdef CYW43_WL_GPIO_LED_PIN
+#include "pico/cyw43_arch.h"
+#endif
 
 #include "config.h"
 #include "draw.h"
@@ -19,6 +22,31 @@
 #include "zones.h"
 
 static timekeep_t clock_state;
+
+// The board LED flashes this long at the start of each second, if switched on.
+#define LED_ON_US 100000
+static bool led_ok;
+
+// On the Pico 2 W the LED hangs off the Wi-Fi chip, so it works only after
+// net_init() started the chip.
+static void led_init(bool net_ok) {
+#ifdef CYW43_WL_GPIO_LED_PIN
+	led_ok = net_ok;
+#else
+	gpio_init(PICO_DEFAULT_LED_PIN);
+	gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
+	(void)net_ok;
+	led_ok = true;
+#endif
+}
+
+static void led_set(bool on) {
+#ifdef CYW43_WL_GPIO_LED_PIN
+	cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, on);
+#else
+	gpio_put(PICO_DEFAULT_LED_PIN, on);
+#endif
+}
 
 static void on_sync(uint32_t utc_s, uint32_t utc_us, uint64_t mono_us) {
 	timekeep_record_sync(&clock_state, utc_s, utc_us, mono_us);
@@ -82,9 +110,12 @@ int main(void) {
 	video_present();
 
 	menu_init(menu_get_utc, menu_set_utc);
-	if (!net_init(on_sync)) {
+	bool net_ok = net_init(on_sync);
+	if (!net_ok) {
 		LOG("wifi: init failed\n");
 	}
+	led_init(net_ok);
+	bool led_shown = false;
 
 	int64_t shown_second = -2;
 	timekeep_status_t shown_status = -1;
@@ -96,6 +127,12 @@ int main(void) {
 		timekeep_status_t status = timekeep_status(&clock_state, now, net_link_up(), config.resync_interval_s, config.max_sync_age_s);
 		int64_t utc_us;
 		int64_t second = timekeep_utc_us(&clock_state, now, &utc_us) ? utc_us / 1000000 : -1;
+
+		bool led_on = config.blink_led && second >= 0 && utc_us % 1000000 < LED_ON_US;
+		if (led_ok && led_on != led_shown) {
+			led_set(led_on);
+			led_shown = led_on;
+		}
 
 		if (second != shown_second || status != shown_status) {
 			uint32_t *fb = video_back_buffer();

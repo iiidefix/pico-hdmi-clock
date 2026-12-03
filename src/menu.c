@@ -23,18 +23,30 @@ typedef struct {
 	bool secret; // text: shown as stars in the list
 	bool no_space; // text: must not contain spaces
 	const char *unit;
+	bool is_switch; // on or off; Enter toggles it
 } field_t;
 
 static const field_t fields[] = {
+#if !TIME_FROM_GPS
+	// Only boards with Wi-Fi.
 	{"Wi-Fi SSID", false, offsetof(config_t, ssid), sizeof((config_t *)0)->ssid, 1, 0, true, false, false, ""},
 	{"Wi-Fi password", false, offsetof(config_t, password), sizeof((config_t *)0)->password, 8, 0, true, true, false, ""},
 	{"NTP server", false, offsetof(config_t, ntp_server), sizeof((config_t *)0)->ntp_server, 1, 0, false, false, true, ""},
+#endif
 	{"Time zone", false, offsetof(config_t, tz_rule), sizeof((config_t *)0)->tz_rule, 1, 0, false, false, true, ""},
 	{"Re-sync interval", true, offsetof(config_t, resync_interval_s), 0, 15, 86400, false, false, false, " s"},
+#if !TIME_FROM_GPS
+	// Only the Wi-Fi status label uses it.
 	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s"},
+#endif
+	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true},
 };
 
+#if TIME_FROM_GPS
+#define FIELD_TZ 0
+#else
 #define FIELD_TZ 3
+#endif
 #define ZONE_ROWS 14
 #define FIELD_COUNT (sizeof fields / sizeof fields[0])
 #define ITEM_SET_TIME FIELD_COUNT
@@ -94,6 +106,10 @@ static void *value_of(config_t *c, const field_t *f) {
 }
 
 static void print_value(const field_t *f) {
+	if (f->is_switch) {
+		printf("%s", *(bool *)value_of(&draft, f) ? "on" : "off");
+		return;
+	}
 	if (f->is_number) {
 		printf("%lu%s", (unsigned long)*(uint32_t *)value_of(&draft, f), f->unit);
 		return;
@@ -284,6 +300,9 @@ static void handle_list_key(int key) {
 			}
 			mode = MODE_ZONE;
 			message = "";
+		} else if (selected < FIELD_COUNT && fields[selected].is_switch) {
+			bool *on = value_of(&draft, &fields[selected]);
+			*on = !*on;
 		} else {
 			start_edit();
 		}

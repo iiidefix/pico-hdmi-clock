@@ -62,9 +62,12 @@ const char *config_check(const config_t *c) {
 	if (c->ssid[0] && strlen(c->password) < 8) {
 		return "The Wi-Fi password needs 8 to 63 characters.";
 	}
+#if !TIME_FROM_GPS
+	// Without Wi-Fi the menu hides the maximum sync age.
 	if (c->max_sync_age_s < c->resync_interval_s + 60) {
 		return "The maximum sync age must be at least the re-sync interval + 60 s.";
 	}
+#endif
 	return NULL;
 }
 

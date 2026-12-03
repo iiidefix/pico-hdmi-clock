@@ -15,6 +15,7 @@ typedef struct {
 	char tz_rule[48]; // a zone name from zones.c, or a custom POSIX rule
 	uint32_t resync_interval_s;
 	uint32_t max_sync_age_s;
+	bool blink_led; // flash the board LED at the start of each second
 	uint32_t crc;
 } config_t;
 

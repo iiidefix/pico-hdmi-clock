@@ -132,15 +132,18 @@ At 720p the RP2350 runs at 185 MHz and 1.30 V. The pixel clock is 74.1 MHz, whic
 
 | Menu entry | Meaning |
 |---|---|
-| Wi-Fi SSID | Network name (Pico 2 W only) |
-| Wi-Fi password | 8 to 63 characters (Pico 2 W only) |
-| NTP server | Time server (Pico 2 W only) |
+| Wi-Fi SSID | Network name |
+| Wi-Fi password | 8 to 63 characters |
+| NTP server | Time server |
 | Time zone | One of 50 named zones, or a custom POSIX rule |
 | Re-sync interval | 15 to 86400 seconds. On the Feather: how often a GPS fix re-syncs the clock |
 | Maximum sync age | 75 to 2592000 seconds, at least the re-sync interval + 60 |
+| Blink LED | On: the board LED flashes for 0.1 s at the start of each second. Enter switches it on or off |
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
 | Quit without saving | Drops the changes |
+
+The Feather has no Wi-Fi, so its menu does not show the Wi-Fi SSID, Wi-Fi password, NTP server and Maximum sync age entries.
 
 The settings survive power cycles and firmware updates.
 
