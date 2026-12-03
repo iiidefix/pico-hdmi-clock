@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.13)
 
-set(PICO_BOARD pico2_w)
+# pico2_w (Pico 2 W with Wi-Fi, DVI Sock) or adafruit_feather_rp2350 (no Wi-Fi,
+# time set by hand, FPC adapter).
+set(PICO_BOARD pico2_w CACHE STRING "Board")
 
 include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 
@@ -12,9 +14,7 @@ add_executable(pico_hdmi_clock
 	src/draw.c
 	src/main.c
 	src/menu.c
-	src/net.c
 	src/timekeep.c
-	src/video.c
 	src/zones.c
 )
 
@@ -42,12 +42,38 @@ target_link_libraries(pico_hdmi_clock PRIVATE
 	hardware_dma
 	hardware_vreg
 	hardware_watchdog
-	pico_cyw43_arch_lwip_poll
 	pico_flash
-	pico_lwip_sntp
 	pico_multicore
 	pico_stdlib
 )
+
+# Video: 640x480 DVI, or 720p50 HDMI for the ATEM. The Feather uses 720p50 by default.
+if(PICO_BOARD STREQUAL "pico2_w")
+	set(VIDEO_720P_DEFAULT OFF)
+else()
+	set(VIDEO_720P_DEFAULT ON)
+endif()
+option(VIDEO_720P "Output 720p50 HDMI instead of 640x480 DVI" ${VIDEO_720P_DEFAULT})
+if(VIDEO_720P)
+	target_sources(pico_hdmi_clock PRIVATE src/video_720p.c)
+	target_compile_definitions(pico_hdmi_clock PRIVATE VIDEO_720P=1)
+else()
+	target_sources(pico_hdmi_clock PRIVATE src/video.c)
+endif()
+
+if(PICO_BOARD STREQUAL "pico2_w")
+	# Time from NTP over Wi-Fi.
+	target_sources(pico_hdmi_clock PRIVATE src/net.c)
+	target_link_libraries(pico_hdmi_clock PRIVATE pico_cyw43_arch_lwip_poll pico_lwip_sntp)
+	if(VIDEO_720P)
+		# The Wi-Fi chip bus clock: 185 MHz / 3 = 62 MHz PIO clock. The default
+		# divider 2 gives 93 MHz, which is too fast.
+		target_compile_definitions(pico_hdmi_clock PRIVATE CYW43_PIO_CLOCK_DIV_INT=3)
+	endif()
+else()
+	# No Wi-Fi chip: set the time in the serial menu.
+	target_sources(pico_hdmi_clock PRIVATE src/net_none.c)
+endif()
 
 # USB serial for the log. The port resets the board into BOOT mode at 1200 baud,
 # which test/flash_remote.sh uses. GP12 to GP19 belong to video, so no UART.

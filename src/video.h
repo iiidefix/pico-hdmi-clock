@@ -3,8 +3,13 @@
 
 #include <stdint.h>
 
+#if VIDEO_720P
+#define VIDEO_WIDTH 1280
+#define VIDEO_HEIGHT 720
+#else
 #define VIDEO_WIDTH 640
 #define VIDEO_HEIGHT 480
+#endif
 // 1 bit per pixel, 32 pixels per word. Bit 0 of a word is the leftmost pixel.
 #define VIDEO_WORDS_PER_LINE (VIDEO_WIDTH / 32)
 

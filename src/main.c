@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 #include "hardware/clocks.h"
+#include "hardware/pll.h"
 #include "hardware/vreg.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
@@ -43,10 +44,24 @@ static const char *status_label(timekeep_status_t status) {
 }
 
 int main(void) {
+#if VIDEO_720P
+	// HSTX runs straight from the PLL at 370.5 MHz (12 MHz / 2 * 247 / 4) for the
+	// 74.1 MHz pixel clock, and needs 1.30 V. 74.1 MHz keeps the 33rd harmonic at
+	// 2445 MHz, out of Wi-Fi channels 1 and 11; 74.4 MHz jammed channel 11. The CPU
+	// and flash run at half the PLL clock. With everything at 372 MHz the Feather
+	// does not start and the Pico 2 W froze after about 80 s.
+	vreg_set_voltage(VREG_VOLTAGE_1_30);
+	sleep_ms(10);
+	clock_configure_undivided(clk_sys, CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX, CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB, USB_CLK_HZ);
+	pll_init(pll_sys, 2, 1482000000, 4, 1);
+	clock_configure_int_divider(clk_sys, CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX, CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, 370500000, 2);
+	clock_configure_undivided(clk_hstx, 0, CLOCKS_CLK_HSTX_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, 370500000);
+#else
 	// 126 MHz gives the 25.2 MHz pixel clock. Higher voltage keeps HSTX stable.
 	vreg_set_voltage(VREG_VOLTAGE_1_20);
 	sleep_ms(10);
 	set_sys_clock_khz(126000, true);
+#endif
 
 	stdio_init_all();
 	config_load();

@@ -7,14 +7,23 @@
 
 #include "video.h"
 
+#if VIDEO_720P
+#define DIGIT_W 120
+#define DIGIT_H 240
+#define THICK 22
+#define COLON_W 44
+#define GAP 20
+#define TIME_Y 90
+#else
 #define DIGIT_W 64
 #define DIGIT_H 128
 #define THICK 12
 #define COLON_W 24
 #define GAP 12
+#define TIME_Y 132
+#endif
 #define TIME_W (6 * DIGIT_W + 2 * COLON_W + 7 * GAP)
 #define TIME_X ((VIDEO_WIDTH - TIME_W) / 2)
-#define TIME_Y 132
 
 // Segments of a digit: a top, b upper right, c lower right, d bottom,
 // e lower left, f upper left, g middle.
@@ -90,12 +99,22 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 // leftmost pixel first.
 #define GLYPH_W 5
 #define GLYPH_H 7
-#define DATE_SCALE 6
 #define DATE_Y (TIME_Y + DIGIT_H + 36)
+#if VIDEO_720P
+#define DATE_SCALE 10
+#define ZONE_SCALE 5
+#define ZONE_SMALL_SCALE 3
+#define ZONE_Y (DATE_Y + 100)
+#define LABEL_SCALE 6
+#define LABEL_Y 560
+#else
+#define DATE_SCALE 6
 #define ZONE_SCALE 3
+#define ZONE_SMALL_SCALE 2
 #define ZONE_Y (DATE_Y + 58)
 #define LABEL_SCALE 4
 #define LABEL_Y 410
+#endif
 
 static const struct {
 	char ch;
@@ -193,7 +212,7 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 		*p = (char)toupper((unsigned char)*p);
 	}
 	// A long zone name gets the smaller size, so it fits on the screen.
-	int scale = n * (GLYPH_W + 1) * ZONE_SCALE - ZONE_SCALE <= VIDEO_WIDTH ? ZONE_SCALE : 2;
+	int scale = n * (GLYPH_W + 1) * ZONE_SCALE - ZONE_SCALE <= VIDEO_WIDTH ? ZONE_SCALE : ZONE_SMALL_SCALE;
 	draw_text(fb, ZONE_Y, scale, text);
 }
 

@@ -3,6 +3,9 @@
 # CMake remembers them until "make clean".
 CMAKE_FLAGS ?=
 JOBS ?= $(shell nproc)
+# Use one build folder per board, for example:
+#	make BUILD=build/feather CMAKE_FLAGS="-DPICO_BOARD=adafruit_feather_rp2350"
+BUILD ?= build
 
 .PHONY: all test clean
 
@@ -11,8 +14,8 @@ all:
 ifndef PICO_SDK_PATH
 	$(error Set PICO_SDK_PATH to the folder of the Pico SDK)
 endif
-	cmake -S . -B build $(CMAKE_FLAGS)
-	cmake --build build --parallel $(JOBS)
+	cmake -S . -B $(BUILD) $(CMAKE_FLAGS)
+	cmake --build $(BUILD) --parallel $(JOBS)
 
 # Runs the tests that need no hardware.
 test:
