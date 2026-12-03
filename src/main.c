@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 
 #include "hardware/clocks.h"
 #include "hardware/pll.h"
@@ -119,6 +120,9 @@ int main(void) {
 
 	int64_t shown_second = -2;
 	timekeep_status_t shown_status = -1;
+#if TIME_FROM_GPS
+	char shown_label[80] = "";
+#endif
 	while (true) {
 		net_poll();
 		menu_poll();
@@ -134,7 +138,16 @@ int main(void) {
 			led_shown = led_on;
 		}
 
-		if (second != shown_second || status != shown_status) {
+#if TIME_FROM_GPS
+		// The label can change without a new second, for example when the first
+		// GPS sentence arrives before the clock has a time.
+		char label[80];
+		net_gps_label(label, sizeof label, second, zone_rule(config.tz_rule));
+		bool label_changed = strcmp(label, shown_label) != 0;
+#else
+		bool label_changed = false;
+#endif
+		if (second != shown_second || status != shown_status || label_changed) {
 			uint32_t *fb = video_back_buffer();
 			draw_clear(fb);
 			struct tm local = {.tm_hour = -1};
@@ -149,8 +162,6 @@ int main(void) {
 			}
 #if TIME_FROM_GPS
 			// Boards without Wi-Fi show the time source and the last GPS fix.
-			char label[80];
-			net_gps_label(label, sizeof label, second, zone_rule(config.tz_rule));
 			draw_label(fb, label);
 #else
 			draw_label(fb, status_label(status));
@@ -165,6 +176,9 @@ int main(void) {
 			}
 			shown_second = second;
 			shown_status = status;
+#if TIME_FROM_GPS
+			strcpy(shown_label, label);
+#endif
 		}
 		sleep_ms(2);
 	}
