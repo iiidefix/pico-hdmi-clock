@@ -31,10 +31,10 @@ static int64_t menu_get_utc(void) {
 	return timekeep_utc_us(&clock_state, time_us_64(), &utc_us) ? utc_us / 1000000 : -1;
 }
 
-static void menu_set_utc(int64_t utc_s) {
-	timekeep_record_sync(&clock_state, (uint32_t)utc_s, 0, time_us_64());
+static void menu_set_utc(int64_t utc_s, uint32_t utc_us, uint64_t mono_us) {
+	timekeep_record_sync(&clock_state, (uint32_t)utc_s, utc_us, mono_us);
 #if TIME_FROM_GPS
-	net_gps_manual_set(utc_s);
+	net_gps_manual_set(utc_s, utc_us, mono_us);
 #endif
 }
 

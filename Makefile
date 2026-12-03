@@ -7,7 +7,7 @@ JOBS ?= $(shell nproc)
 #	make BUILD=build/feather CMAKE_FLAGS="-DPICO_BOARD=adafruit_feather_rp2350"
 BUILD ?= build
 
-.PHONY: all test clean
+.PHONY: all clean
 
 # Builds build/pico_hdmi_clock.uf2.
 all:
@@ -16,10 +16,6 @@ ifndef PICO_SDK_PATH
 endif
 	cmake -S . -B $(BUILD) $(CMAKE_FLAGS)
 	cmake --build $(BUILD) --parallel $(JOBS)
-
-# Runs the tests that need no hardware.
-test:
-	test/host/run.sh
 
 clean:
 	rm -rf build

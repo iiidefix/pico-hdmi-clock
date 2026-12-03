@@ -1,5 +1,6 @@
 #include "menu.h"
 
+#include <ctype.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -214,7 +215,7 @@ static const char *accept_edit(void) {
 		if (!timekeep_parse_local(edit, zone_rule(config.tz_rule), &utc_s)) {
 			return "Use YYYY-MM-DD HH:MM:SS, for example 2026-12-02 18:30:00.";
 		}
-		set_time(utc_s);
+		set_time(utc_s, 0, time_us_64());
 		return NULL;
 	}
 	const field_t *f = &fields[selected];
@@ -369,8 +370,66 @@ static void handle_key(int key) {
 	}
 }
 
+// The time command: "T" and the Unix time, while the menu is closed.
+#define COMMAND_MAX 24
+#define COMMAND_MIN_UTC_S 1735689600ll // 2025-01-01
+static bool command_on;
+static char command[COMMAND_MAX];
+static size_t command_len;
+static uint64_t command_mono_us;
+
+// Sets the clock from the collected "seconds[.fraction]".
+static void run_time_command(void) {
+	command[command_len] = 0;
+	char *end;
+	unsigned long long utc_s = strtoull(command, &end, 10);
+	uint32_t utc_us = 0;
+	if (*end == '.') {
+		uint32_t scale = 100000;
+		for (end++; isdigit((unsigned char)*end); end++) {
+			utc_us += (uint32_t)(*end - '0') * scale;
+			scale /= 10;
+		}
+	}
+	if (end == command || *end || utc_s < COMMAND_MIN_UTC_S || utc_s > UINT32_MAX) {
+		printf("time: use T<unix time>, for example T1764783000.25\r\n");
+		return;
+	}
+	set_time((int64_t)utc_s, utc_us, command_mono_us);
+	printf("time set\r\n");
+}
+
+// Collects the time command. Returns false for a byte that is not part of it.
+static bool handle_command_byte(int c) {
+	if (!command_on) {
+		if (c != 'T' || mode != MODE_CLOSED) {
+			return false;
+		}
+		// The whole line comes in one USB packet, so its start is the time it belongs to.
+		command_on = true;
+		command_len = 0;
+		command_mono_us = time_us_64();
+		return true;
+	}
+	if (c == '\r' || c == '\n') {
+		command_on = false;
+		run_time_command();
+		return true;
+	}
+	if ((isdigit(c) || c == '.') && command_len < COMMAND_MAX - 1) {
+		command[command_len++] = (char)c;
+		return true;
+	}
+	// Anything else: no command after all. The byte opens the menu.
+	command_on = false;
+	return false;
+}
+
 // Turns the raw bytes into keys. The arrow keys send ESC [ A and ESC [ B.
 static void handle_byte(int c) {
+	if (handle_command_byte(c)) {
+		return;
+	}
 	if (escape_state == 1) {
 		if (c == '[' || c == 'O') {
 			escape_state = 2;

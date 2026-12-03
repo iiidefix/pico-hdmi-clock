@@ -136,8 +136,8 @@ bool net_link_up(void) {
 	return fix_now;
 }
 
-void net_gps_manual_set(int64_t utc_s) {
-	record(SOURCE_MANUAL, utc_s, 0, time_us_64());
+void net_gps_manual_set(int64_t utc_s, uint32_t utc_us, uint64_t mono_us) {
+	record(SOURCE_MANUAL, utc_s, utc_us, mono_us);
 }
 
 // Local time of `utc_s`: only the time on the same day as `today_utc_s`, else

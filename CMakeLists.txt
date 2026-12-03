@@ -79,8 +79,8 @@ else()
 	target_link_libraries(pico_hdmi_clock PRIVATE hardware_i2c hardware_uart)
 endif()
 
-# USB serial for the log. The port resets the board into BOOT mode at 1200 baud,
-# which test/flash_remote.sh uses. GP12 to GP19 belong to video, so no UART.
+# USB serial for the log. The port resets the board into BOOT mode at 1200 baud.
+# GP12 to GP19 belong to video, so no UART.
 pico_enable_stdio_usb(pico_hdmi_clock 1)
 pico_enable_stdio_uart(pico_hdmi_clock 0)
 

@@ -7,6 +7,8 @@ A digital clock on an HDMI monitor, driven by an RP2350 board. It runs on two bo
 | Raspberry Pi Pico 2 W | NTP (Network Time Protocol) over Wi-Fi | Adafruit DVI Sock |
 | Adafruit Feather RP2350 | GPS and a battery-backed RTC (real-time clock), or set by hand | 22-pin FPC to DVI adapter |
 
+![The clock at 720p on a Blackmagic ATEM Mini Pro, time zone Europe/Berlin](screenshot.png)
+
 The screen shows:
 
 - the time as `HH:MM:SS` (24-hour),
@@ -116,14 +118,6 @@ At 720p the RP2350 runs at 185 MHz and 1.30 V. The pixel clock is 74.1 MHz, whic
 1. Hold the BOOTSEL button and plug the board into a computer.
 2. Copy the `.uf2` file to the drive named `RP2350`.
 
-To flash a board that is connected to another computer, use SSH (needs root login there):
-
-```sh
-test/flash_remote.sh HOST build/pico_hdmi_clock.uf2 [SERIAL]
-```
-
-With several boards on that computer, `SERIAL` picks one: part of its USB serial number, as shown in `/dev/serial/by-id/`.
-
 ## Settings menu
 
 1. Open the board's USB serial port in a terminal program, for example `picocom /dev/ttyACM0`.
@@ -156,6 +150,22 @@ Choose "Date and time" and enter the local time as `YYYY-MM-DD HH:MM:SS`. The ti
 
 - **Pico 2 W:** the time is lost at power off. The next NTP sync replaces it.
 - **Feather:** the time is also written to the RTC, if present. The next GPS fix replaces it.
+
+### Set the time from a computer
+
+To copy the date and time of the computer the board is plugged into, run:
+
+```sh
+./set_time.sh [SERIAL]
+```
+
+With several boards, `SERIAL` picks one: part of its USB serial number, as shown in `/dev/serial/by-id/`. For a board on another computer:
+
+```sh
+ssh root@HOST sh -s -- [SERIAL] < set_time.sh
+```
+
+The script uses a serial command that works while the menu is closed: `T` and the Unix time in UTC, with an optional fraction, then Enter. For example `T1764783000.25`. The board answers `time set`, or an error line. Any other character after the `T` cancels the command and opens the menu.
 
 ## Feather time sources
 
@@ -198,14 +208,6 @@ The label shows the time source and the time of the last GPS fix, in local time.
 | `NOT SYNCHRONIZED` | No time yet and no GPS data |
 
 `MANUAL` takes the place of `RTC` after a time set by hand.
-
-## Tests
-
-```sh
-make test
-```
-
-The tests run on the build computer and need `gcc` and the system time zone data. They check the status rules, the time conversion and every named time zone.
 
 ## Limits
 
