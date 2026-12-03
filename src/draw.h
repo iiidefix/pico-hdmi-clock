@@ -18,7 +18,8 @@ void draw_date(uint32_t *fb, int year, int month, int day);
 // for a custom rule. Then only the offset shows.
 void draw_zone(uint32_t *fb, const char *name, int offset_min);
 
-// Draws a status label below the zone. It knows the letters of the status texts.
+// Draws a status label below the zone, smaller if it is too wide. It knows the
+// letters of the status texts.
 void draw_label(uint32_t *fb, const char *text);
 
 #endif

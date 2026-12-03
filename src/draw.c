@@ -217,5 +217,8 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 }
 
 void draw_label(uint32_t *fb, const char *text) {
-	draw_text(fb, LABEL_Y, LABEL_SCALE, text);
+	// A long label gets a smaller size, so it fits on the screen.
+	int n = (int)strlen(text);
+	int scale = n * (GLYPH_W + 1) * LABEL_SCALE - LABEL_SCALE <= VIDEO_WIDTH ? LABEL_SCALE : LABEL_SCALE * 2 / 3;
+	draw_text(fb, LABEL_Y, scale, text);
 }

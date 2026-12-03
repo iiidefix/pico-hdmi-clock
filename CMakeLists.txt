@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.13)
 
-# pico2_w (Pico 2 W with Wi-Fi, DVI Sock) or adafruit_feather_rp2350 (no Wi-Fi,
-# time set by hand, FPC adapter).
+# pico2_w (Pico 2 W with Wi-Fi, DVI Sock) or adafruit_feather_rp2350 (GPS and
+# RTC FeatherWings, FPC adapter).
 set(PICO_BOARD pico2_w CACHE STRING "Board")
 
 include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
@@ -71,8 +71,12 @@ if(PICO_BOARD STREQUAL "pico2_w")
 		target_compile_definitions(pico_hdmi_clock PRIVATE CYW43_PIO_CLOCK_DIV_INT=3)
 	endif()
 else()
-	# No Wi-Fi chip: set the time in the serial menu.
-	target_sources(pico_hdmi_clock PRIVATE src/net_none.c)
+	# No Wi-Fi chip: time from the Ultimate GPS FeatherWing and the PCF8523 RTC on
+	# the Adalogger FeatherWing, or set in the serial menu.
+	set(GPS_NMEA_DELAY_MS 0 CACHE STRING "Delay from the start of the second to the GPS RMC sentence")
+	target_sources(pico_hdmi_clock PRIVATE src/gps.c src/net_gps.c src/rtc.c)
+	target_compile_definitions(pico_hdmi_clock PRIVATE TIME_FROM_GPS=1 GPS_NMEA_DELAY_MS=${GPS_NMEA_DELAY_MS})
+	target_link_libraries(pico_hdmi_clock PRIVATE hardware_i2c hardware_uart)
 endif()
 
 # USB serial for the log. The port resets the board into BOOT mode at 1200 baud,

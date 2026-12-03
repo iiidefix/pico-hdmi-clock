@@ -182,7 +182,11 @@ static void start_edit(void) {
 		}
 		edit_len = strlen(edit);
 		mode = MODE_EDIT;
+#if TIME_FROM_GPS
+		message = "Local time in the zone now in use. Applies at once; also set in the RTC.";
+#else
 		message = "Local time in the zone now in use. Applies at once; not saved.";
+#endif
 		return;
 	}
 	const field_t *f = &fields[selected];
@@ -302,7 +306,11 @@ static void handle_edit_key(int key) {
 		message = accept_edit();
 		if (!message) {
 			mode = MODE_LIST;
+#if TIME_FROM_GPS
+			message = is_time ? "Time set. It applies at once; the RTC gets it within a second." : "Changed. Choose \"Save and reboot\" to keep it.";
+#else
 			message = is_time ? "Time set. It applies at once and is not saved." : "Changed. Choose \"Save and reboot\" to keep it.";
+#endif
 		}
 	} else if (key == 127 || key == 8) {
 		if (edit_len > 0) {

@@ -1,17 +1,29 @@
 # pico-hdmi-clock
 
-A digital clock on an HDMI monitor, driven by a Raspberry Pi Pico 2 W (RP2350). It gets the time from the internet with NTP (Network Time Protocol).
+A digital clock on an HDMI monitor, driven by an RP2350 board. It runs on two boards:
+
+| Board | Time source | Video output |
+|---|---|---|
+| Raspberry Pi Pico 2 W | NTP (Network Time Protocol) over Wi-Fi | Adafruit DVI Sock |
+| Adafruit Feather RP2350 | GPS and a battery-backed RTC (real-time clock), or set by hand | 22-pin FPC to DVI adapter |
 
 The screen shows:
 
 - the time as `HH:MM:SS` (24-hour),
 - the date as `YYYY-MM-DD` (ISO 8601),
 - the time zone and its offset from UTC, for example `EUROPE/BERLIN  UTC+01:00`,
-- a status label when the time is not fresh.
+- a status label: on the Pico 2 W when the time is not fresh, on the Feather the time source.
 
-The picture is 640×480 at 60 Hz, grey on black.
+The picture is grey on black, in one of two video modes:
+
+| Mode | Default on | Works with |
+|---|---|---|
+| 640×480 at 60 Hz, DVI | Pico 2 W | Most monitors |
+| 1280×720 at 50 Hz, HDMI | Feather | Monitors and the Blackmagic ATEM Mini Pro |
 
 ## Hardware
+
+### Pico 2 W
 
 - Raspberry Pi Pico 2 W
 - [Adafruit DVI Sock for Pico](https://www.adafruit.com/product/5957)
@@ -27,6 +39,25 @@ Connect the DVI Sock to these pins, and connect the grounds:
 | D2± | GP16, GP17 |
 | D1± | GP18, GP19 |
 
+### Feather RP2350
+
+- [Adafruit Feather RP2350 with HSTX port](https://www.adafruit.com/product/6000)
+- [Adafruit 22-pin FPC HSTX to DVI adapter](https://www.adafruit.com/product/6055) and its FPC cable, in the Feather's HSTX port
+- Optional: [Adafruit Ultimate GPS FeatherWing](https://www.adafruit.com/product/3133)
+- Optional: [Adafruit Adalogger FeatherWing](https://www.adafruit.com/product/2922) for its PCF8523 RTC
+- Optional: a CR1220 coin cell for each wing
+
+Each wing works alone or with the other one. The wings use these pins:
+
+| Wing | Signal | Feather pin |
+|---|---|---|
+| GPS | GPS TX → Feather RX | GPIO1 |
+| GPS | GPS RX ← Feather TX | GPIO0 |
+| Adalogger | RTC SDA, SCL | GPIO2, GPIO3 (shared with STEMMA QT and the adapter's DDC lines) |
+| Adalogger | SD card CS | GPIO10 |
+
+The clock does not use the SD card. GPIO10 also connects to the adapter's CEC pad, so cut the adapter's CEC jumper if you want to use the SD card.
+
 ## Build
 
 You need:
@@ -41,7 +72,15 @@ export PICO_SDK_PATH=/path/to/pico-sdk
 make
 ```
 
-The firmware is `build/pico_hdmi_clock.uf2`.
+This builds for the Pico 2 W. The firmware is `build/pico_hdmi_clock.uf2`.
+
+For the Feather, use a separate build folder:
+
+```sh
+make BUILD=build/feather CMAKE_FLAGS="-DPICO_BOARD=adafruit_feather_rp2350"
+```
+
+The firmware is `build/feather/pico_hdmi_clock.uf2`.
 
 ### Build-time defaults
 
@@ -62,20 +101,32 @@ make CMAKE_FLAGS="-DWIFI_SSID=name -DWIFI_PASSWORD=secret"
 
 CMake remembers these values until you run `make clean`. A Wi-Fi password passed this way is stored in `build/CMakeCache.txt` and in the firmware file. Do not share them.
 
+These options pick the board and the video mode. They take effect only at build time:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PICO_BOARD` | `pico2_w` | `pico2_w` or `adafruit_feather_rp2350` |
+| `VIDEO_720P` | `OFF` on the Pico 2 W, `ON` on the Feather | `ON`: 1280×720 at 50 Hz HDMI. `OFF`: 640×480 at 60 Hz DVI |
+| `GPS_NMEA_DELAY_MS` | `0` | Feather: delay from the start of the second to the GPS time message |
+
+At 720p the RP2350 runs at 185 MHz and 1.30 V. The pixel clock is 74.1 MHz, which keeps its harmonics out of Wi-Fi channels 1 and 11. Wi-Fi channels 6 to 10 may still get interference.
+
 ## Flash
 
-1. Hold the BOOTSEL button and plug the Pico into a computer.
-2. Copy `build/pico_hdmi_clock.uf2` to the drive named `RP2350`.
+1. Hold the BOOTSEL button and plug the board into a computer.
+2. Copy the `.uf2` file to the drive named `RP2350`.
 
-To flash a Pico that is connected to another computer, use SSH (needs root login there):
+To flash a board that is connected to another computer, use SSH (needs root login there):
 
 ```sh
-test/flash_remote.sh HOST build/pico_hdmi_clock.uf2
+test/flash_remote.sh HOST build/pico_hdmi_clock.uf2 [SERIAL]
 ```
+
+With several boards on that computer, `SERIAL` picks one: part of its USB serial number, as shown in `/dev/serial/by-id/`.
 
 ## Settings menu
 
-1. Open the Pico's USB serial port in a terminal program, for example `picocom /dev/ttyACM0`.
+1. Open the board's USB serial port in a terminal program, for example `picocom /dev/ttyACM0`.
 2. Press any key.
 
 | Key | Action |
@@ -87,11 +138,11 @@ test/flash_remote.sh HOST build/pico_hdmi_clock.uf2
 
 | Menu entry | Meaning |
 |---|---|
-| Wi-Fi SSID | Network name |
-| Wi-Fi password | 8 to 63 characters |
-| NTP server | Time server |
+| Wi-Fi SSID | Network name (Pico 2 W only) |
+| Wi-Fi password | 8 to 63 characters (Pico 2 W only) |
+| NTP server | Time server (Pico 2 W only) |
 | Time zone | One of 50 named zones, or a custom POSIX rule |
-| Re-sync interval | 15 to 86400 seconds |
+| Re-sync interval | 15 to 86400 seconds. On the Feather: how often a GPS fix re-syncs the clock |
 | Maximum sync age | 75 to 2592000 seconds, at least the re-sync interval + 60 |
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
@@ -101,13 +152,26 @@ The settings survive power cycles and firmware updates.
 
 ### Set the time by hand
 
-Use this without a network. Choose "Date and time" and enter the local time as `YYYY-MM-DD HH:MM:SS`.
+Choose "Date and time" and enter the local time as `YYYY-MM-DD HH:MM:SS`. The time applies at once, in the time zone now in use.
 
-- The time applies at once, in the time zone now in use.
-- It is lost at power off.
-- The next NTP sync replaces it.
+- **Pico 2 W:** the time is lost at power off. The next NTP sync replaces it.
+- **Feather:** the time is also written to the RTC, if present. The next GPS fix replaces it.
+
+## Feather time sources
+
+The Feather picks its time in this order:
+
+1. **At start:** the RTC, if it has a valid time.
+2. **Without that:** the GPS module's own clock, until the first fix. It needs the coin cell in the GPS wing and one earlier fix.
+3. **GPS fix:** syncs the clock at the first fix, after each re-sync interval, and when the clock is more than 0.5 s off.
+
+Each GPS sync and each time set by hand is written to the RTC. Without a coin cell, the RTC keeps the time over a reboot but not over a power cut.
+
+The GPS needs a view of the sky. The first fix can take several minutes.
 
 ## Status
+
+### Pico 2 W
 
 | Screen | Meaning |
 |---|---|
@@ -117,6 +181,23 @@ Use this without a network. Choose "Date and time" and enter the local time as `
 | `NOT SYNCHRONIZED` with a time | The last sync is older than the maximum sync age |
 
 A time set by hand counts as a sync. Without Wi-Fi, the label shows `STALE`.
+
+### Feather
+
+The label shows the time source and the time of the last GPS fix, in local time. A fix from an earlier day shows with its date.
+
+| Screen | Meaning |
+|---|---|
+| `GPS` | The GPS has a fix and the clock follows it |
+| `GPS LOST  LAST FIX 14:02:11` | The fix was lost; the clock runs on from the last fix |
+| `RTC  LAST GPS FIX …` | The time came from the RTC, or was set by hand (`MANUAL`) |
+| `RTC  NO GPS FIX` | Time from the RTC; the GPS sends data but has no fix yet |
+| `RTC  NO GPS` | Time from the RTC; no GPS data |
+| `GPS CLOCK  NO GPS FIX` | Time from the GPS module's clock, before the first fix |
+| `WAITING FOR GPS FIX` | No time yet; the GPS sends data |
+| `NOT SYNCHRONIZED` | No time yet and no GPS data |
+
+`MANUAL` takes the place of `RTC` after a time set by hand.
 
 ## Tests
 
@@ -128,7 +209,8 @@ The tests run on the build computer and need `gcc` and the system time zone data
 
 ## Limits
 
-- The Blackmagic ATEM Mini Pro does not show this picture, because it does not accept 640×480.
+- The Blackmagic ATEM Mini Pro does not accept 640×480. Use the 720p mode for it.
+- The Feather does not use the GPS PPS (pulse per second) signal. The time comes from the GPS messages. Their delay after the start of the second depends on the module, so set `GPS_NMEA_DELAY_MS` to it for the best accuracy.
 
 ## License
 

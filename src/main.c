@@ -11,6 +11,9 @@
 #include "log.h"
 #include "menu.h"
 #include "net.h"
+#if TIME_FROM_GPS
+#include "net_gps.h"
+#endif
 #include "timekeep.h"
 #include "video.h"
 #include "zones.h"
@@ -30,8 +33,12 @@ static int64_t menu_get_utc(void) {
 
 static void menu_set_utc(int64_t utc_s) {
 	timekeep_record_sync(&clock_state, (uint32_t)utc_s, 0, time_us_64());
+#if TIME_FROM_GPS
+	net_gps_manual_set(utc_s);
+#endif
 }
 
+#if !TIME_FROM_GPS
 static const char *status_label(timekeep_status_t status) {
 	switch (status) {
 	case STATUS_STALE:
@@ -42,6 +49,7 @@ static const char *status_label(timekeep_status_t status) {
 		return "";
 	}
 }
+#endif
 
 int main(void) {
 #if VIDEO_720P
@@ -56,6 +64,9 @@ int main(void) {
 	pll_init(pll_sys, 2, 1482000000, 4, 1);
 	clock_configure_int_divider(clk_sys, CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX, CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, 370500000, 2);
 	clock_configure_undivided(clk_hstx, 0, CLOCKS_CLK_HSTX_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, 370500000);
+	// clk_peri clocks the UART. It followed clk_sys, but the SDK still assumed the
+	// old speed, so the GPS UART ran 23 % fast. Take it from the 48 MHz USB PLL.
+	clock_configure_undivided(clk_peri, 0, CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB, USB_CLK_HZ);
 #else
 	// 126 MHz gives the 25.2 MHz pixel clock. Higher voltage keeps HSTX stable.
 	vreg_set_voltage(VREG_VOLTAGE_1_20);
@@ -99,7 +110,14 @@ int main(void) {
 				bool named = zone_rule(config.tz_rule) != config.tz_rule;
 				draw_zone(fb, named ? config.tz_rule : NULL, timekeep_utc_offset_min(second, zone_rule(config.tz_rule)));
 			}
+#if TIME_FROM_GPS
+			// Boards without Wi-Fi show the time source and the last GPS fix.
+			char label[80];
+			net_gps_label(label, sizeof label, second, zone_rule(config.tz_rule));
+			draw_label(fb, label);
+#else
 			draw_label(fb, status_label(status));
+#endif
 			video_present();
 
 			if (status != shown_status) {

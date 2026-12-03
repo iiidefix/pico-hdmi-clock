@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+// The time source: Wi-Fi and NTP (net.c) or GPS and RTC (net_gps.c).
+
 // Called for each NTP sync, with the UTC time and the monotonic timer.
 typedef void (*net_sync_callback_t)(uint32_t utc_s, uint32_t utc_us, uint64_t mono_us);
 
