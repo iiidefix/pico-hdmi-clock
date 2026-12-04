@@ -40,6 +40,7 @@ static const field_t fields[] = {
 	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s"},
 #endif
 	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true},
+	{"Analogue clock", .offset = offsetof(config_t, analogue_clock), .is_switch = true},
 };
 
 #if TIME_FROM_GPS

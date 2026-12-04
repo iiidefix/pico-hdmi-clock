@@ -1,13 +1,20 @@
 #ifndef DRAW_H
 #define DRAW_H
 
+#include <stdbool.h>
 #include <stdint.h>
+
+// Switches between the digital layout (off) and the analogue clock face (on).
+// In the analogue layout the face sits on the left. The date, zone and label
+// stack on the right.
+void draw_set_analogue(bool on);
 
 // Clears the framebuffer to black.
 void draw_clear(uint32_t *fb);
 
 // Draws HH:MM:SS in large seven-segment digits, centered on the screen.
-// Pass a negative `hours` to draw --:--:-- instead.
+// Pass a negative `hours` to draw --:--:-- instead. In the analogue layout it
+// draws the clock face; a negative `hours` draws it without hands.
 void draw_time(uint32_t *fb, int hours, int minutes, int seconds);
 
 // Draws the date below the time in ISO 8601 format: YYYY-MM-DD.

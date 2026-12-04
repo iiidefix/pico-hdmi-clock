@@ -1,6 +1,8 @@
 #include "draw.h"
 
 #include <ctype.h>
+#include <math.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +26,36 @@
 #endif
 #define TIME_W (6 * DIGIT_W + 2 * COLON_W + 7 * GAP)
 #define TIME_X ((VIDEO_WIDTH - TIME_W) / 2)
+
+// The analogue clock face sits on the left. The date, zone and label stack in a
+// column on the right. Each text line in the column has a y position and the
+// largest scale it may use.
+#if VIDEO_720P
+#define FACE_R 320
+#define FACE_CX 360
+#define RING 6
+#define COLUMN_X 700
+#define COLUMN_W 540
+#define COL_DATE_Y 170
+#define COL_DATE_SCALE 7
+#define COL_ZONE_Y 300
+#define COL_LABEL_Y 450
+#define COL_SCALE 4
+#else
+#define FACE_R 190
+#define FACE_CX 210
+#define RING 4
+#define COLUMN_X 404
+#define COLUMN_W 232
+#define COL_DATE_Y 120
+#define COL_DATE_SCALE 3
+#define COL_ZONE_Y 200
+#define COL_LABEL_Y 300
+#define COL_SCALE 2
+#endif
+#define FACE_CY (VIDEO_HEIGHT / 2)
+
+static bool analogue;
 
 // Segments of a digit: a top, b upper right, c lower right, d bottom,
 // e lower left, f upper left, g middle.
@@ -61,6 +93,65 @@ static void fill_rect(uint32_t *fb, int x, int y, int w, int h) {
 	}
 }
 
+static void set_pixel(uint32_t *fb, int x, int y) {
+	fb[y * VIDEO_WORDS_PER_LINE + x / 32] |= 1u << (x % 32);
+}
+
+// Draws a line with round ends: a disc of the given radius at each step.
+static void draw_line(uint32_t *fb, float x0, float y0, float x1, float y1, int radius) {
+	int steps = (int)fmaxf(fabsf(x1 - x0), fabsf(y1 - y0)) + 1;
+	for (int i = 0; i <= steps; i++) {
+		int x = (int)lroundf(x0 + (x1 - x0) * i / steps);
+		int y = (int)lroundf(y0 + (y1 - y0) * i / steps);
+		for (int dy = -radius; dy <= radius; dy++) {
+			for (int dx = -radius; dx <= radius; dx++) {
+				if (dx * dx + dy * dy <= radius * radius) {
+					set_pixel(fb, x + dx, y + dy);
+				}
+			}
+		}
+	}
+}
+
+// Draws a line from the face center outward. `turns` is the angle in full turns,
+// clockwise from 12 o'clock. `from` and `to` are fractions of the face radius.
+static void draw_ray(uint32_t *fb, float turns, float from, float to, int radius) {
+	float sx = sinf(turns * 2 * (float)M_PI) * FACE_R;
+	float sy = -cosf(turns * 2 * (float)M_PI) * FACE_R;
+	draw_line(fb, FACE_CX + sx * from, FACE_CY + sy * from, FACE_CX + sx * to, FACE_CY + sy * to, radius);
+}
+
+// Draws the analogue clock face with its ring and marks. Draws the hands only if
+// `hours` is not negative.
+static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
+	for (int dy = -FACE_R; dy <= FACE_R; dy++) {
+		for (int dx = -FACE_R; dx <= FACE_R; dx++) {
+			int d2 = dx * dx + dy * dy;
+			if (d2 <= FACE_R * FACE_R && d2 >= (FACE_R - RING) * (FACE_R - RING)) {
+				set_pixel(fb, FACE_CX + dx, FACE_CY + dy);
+			}
+		}
+	}
+	for (int i = 0; i < 60; i++) {
+		if (i % 5 == 0) {
+			draw_ray(fb, i / 60.0f, 0.80f, 0.93f, RING / 2 + 1);
+		} else {
+			draw_ray(fb, i / 60.0f, 0.90f, 0.93f, RING / 4);
+		}
+	}
+	if (hours < 0) {
+		return;
+	}
+	draw_ray(fb, ((hours % 12) + minutes / 60.0f + seconds / 3600.0f) / 12, 0, 0.50f, RING + 1);
+	draw_ray(fb, (minutes + seconds / 60.0f) / 60, 0, 0.78f, RING / 2 + 1);
+	draw_ray(fb, seconds / 60.0f, -0.12f, 0.86f, RING / 4);
+	draw_line(fb, FACE_CX, FACE_CY, FACE_CX, FACE_CY, RING + 3);
+}
+
+void draw_set_analogue(bool on) {
+	analogue = on;
+}
+
 static void draw_digit(uint32_t *fb, int x, int y, int digit) {
 	int half = (DIGIT_H - THICK) / 2;
 	// A negative digit is a dash.
@@ -82,6 +173,10 @@ static void draw_colon(uint32_t *fb, int x, int y) {
 }
 
 void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
+	if (analogue) {
+		draw_face(fb, hours, minutes, seconds);
+		return;
+	}
 	// A negative hours value draws dashes: --:--:--
 	int digits[6] = {hours < 0 ? -1 : hours / 10, hours < 0 ? -1 : hours % 10, hours < 0 ? -1 : minutes / 10, hours < 0 ? -1 : minutes % 10, hours < 0 ? -1 : seconds / 10, hours < 0 ? -1 : seconds % 10};
 	int x = TIME_X;
@@ -179,20 +274,45 @@ static void draw_glyph(uint32_t *fb, int x, int y, int scale, char ch) {
 	}
 }
 
+// Draws the first `len` characters of a text, centered on x = cx.
+static void draw_text_at(uint32_t *fb, int cx, int y, int scale, const char *text, int len) {
+	int advance = (GLYPH_W + 1) * scale;
+	int x = cx - (len * advance - scale) / 2;
+	for (int i = 0; i < len; i++) {
+		draw_glyph(fb, x, y, scale, text[i]);
+		x += advance;
+	}
+}
+
 // Draws a text centered on the screen.
 static void draw_text(uint32_t *fb, int y, int scale, const char *text) {
-	int advance = (GLYPH_W + 1) * scale;
-	int width = (int)strlen(text) * advance - scale;
-	int x = (VIDEO_WIDTH - width) / 2;
-	for (; *text; text++) {
-		draw_glyph(fb, x, y, scale, *text);
-		x += advance;
+	draw_text_at(fb, VIDEO_WIDTH / 2, y, scale, text, (int)strlen(text));
+}
+
+// Draws a text in the column right of the clock face. Each part between two
+// spaces in a row ("  ") gets its own line. A line too wide for the column gets
+// a smaller scale.
+static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
+	while (*text) {
+		const char *end = strstr(text, "  ");
+		int len = end ? (int)(end - text) : (int)strlen(text);
+		int scale = max_scale;
+		while (scale > 1 && len * (GLYPH_W + 1) * scale - scale > COLUMN_W) {
+			scale--;
+		}
+		draw_text_at(fb, COLUMN_X + COLUMN_W / 2, y, scale, text, len);
+		y += (GLYPH_H + 4) * max_scale;
+		text += end ? len + 2 : len;
 	}
 }
 
 void draw_date(uint32_t *fb, int year, int month, int day) {
 	char text[16];
 	snprintf(text, sizeof text, "%04d-%02d-%02d", year, month, day);
+	if (analogue) {
+		draw_column(fb, COL_DATE_Y, COL_DATE_SCALE, text);
+		return;
+	}
 	draw_text(fb, DATE_Y, DATE_SCALE, text);
 }
 
@@ -211,12 +331,20 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 	for (char *p = text; *p; p++) {
 		*p = (char)toupper((unsigned char)*p);
 	}
+	if (analogue) {
+		draw_column(fb, COL_ZONE_Y, COL_SCALE, text);
+		return;
+	}
 	// A long zone name gets the smaller size, so it fits on the screen.
 	int scale = n * (GLYPH_W + 1) * ZONE_SCALE - ZONE_SCALE <= VIDEO_WIDTH ? ZONE_SCALE : ZONE_SMALL_SCALE;
 	draw_text(fb, ZONE_Y, scale, text);
 }
 
 void draw_label(uint32_t *fb, const char *text) {
+	if (analogue) {
+		draw_column(fb, COL_LABEL_Y, COL_SCALE, text);
+		return;
+	}
 	// A long label gets a smaller size, so it fits on the screen.
 	int n = (int)strlen(text);
 	int scale = n * (GLYPH_W + 1) * LABEL_SCALE - LABEL_SCALE <= VIDEO_WIDTH ? LABEL_SCALE : LABEL_SCALE * 2 / 3;

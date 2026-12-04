@@ -105,6 +105,7 @@ int main(void) {
 
 	stdio_init_all();
 	config_load();
+	draw_set_analogue(config.analogue_clock);
 
 	draw_clear(video_back_buffer());
 	multicore_launch_core1(video_run);

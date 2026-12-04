@@ -16,6 +16,7 @@ typedef struct {
 	uint32_t resync_interval_s;
 	uint32_t max_sync_age_s;
 	bool blink_led; // flash the board LED at the start of each second
+	bool analogue_clock; // show a clock face instead of digits
 	uint32_t crc;
 } config_t;
 
