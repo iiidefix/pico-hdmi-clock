@@ -26,6 +26,7 @@ typedef struct {
 	char ip[19]; // IPv4 address and prefix length (CIDR), for example 192.168.1.20/24
 	char gateway[16];
 	char dns[16]; // empty: no DNS server
+	bool hpd; // switch the video off while HPD says no display is connected
 	uint32_t crc;
 } config_t;
 

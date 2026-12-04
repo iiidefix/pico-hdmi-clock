@@ -44,6 +44,10 @@ static void load_defaults(void) {
 	config.resync_interval_s = RESYNC_INTERVAL_S;
 	config.max_sync_age_s = MAX_SYNC_AGE_S;
 	config.dhcp = true;
+#if TIME_FROM_GPS
+	// The Feather's FPC adapter has the HPD wiring built in.
+	config.hpd = true;
+#endif
 }
 
 void config_load(void) {

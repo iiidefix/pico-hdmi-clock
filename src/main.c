@@ -26,6 +26,13 @@ static timekeep_t clock_state;
 
 // The board LED flashes this long at the start of each second, if switched on.
 #define LED_ON_US 100000
+
+// The display's hot plug detect (HPD, HDMI pin 19) on GPIO11, through a 100k/100k
+// divider. The Feather's FPC adapter has it built in; on the Pico it is soldered
+// to the DVI Sock (see README). With "Display detect" on, the video output goes
+// off without a display. On the Feather the video jams the GPS.
+#define HPD_PIN 11
+#define HPD_DEBOUNCE_US 200000
 static bool led_ok;
 
 // On the Pico 2 W the LED hangs off the Wi-Fi chip, so it works only after
@@ -106,6 +113,13 @@ int main(void) {
 	video_present();
 	led_init(net_ok);
 	bool led_shown = false;
+	// Without the HPD wiring the pin floats, so it counts only with the setting on.
+	bool display_on = true;
+	if (config.hpd) {
+		gpio_init(HPD_PIN);
+		gpio_disable_pulls(HPD_PIN);
+	}
+	uint64_t hpd_stable_us = 0;
 
 	int64_t shown_second = -2;
 	timekeep_status_t shown_status = -1;
@@ -120,7 +134,7 @@ int main(void) {
 		if (net_rescan_due()) {
 			video_set_output(false);
 			clocks_for_channel(net_find_channel());
-			video_set_output(true);
+			video_set_output(display_on);
 		}
 #endif
 
@@ -129,7 +143,26 @@ int main(void) {
 		int64_t utc_us;
 		int64_t second = timekeep_utc_us(&clock_state, now, &utc_us) ? utc_us / 1000000 : -1;
 
-		bool led_on = config.blink_led && second >= 0 && utc_us % 1000000 < LED_ON_US;
+		if (config.hpd) {
+			bool hpd = gpio_get(HPD_PIN);
+			if (hpd == display_on) {
+				hpd_stable_us = now;
+			} else if (now - hpd_stable_us > HPD_DEBOUNCE_US) {
+				display_on = hpd;
+				video_set_output(display_on);
+				LOG(display_on ? "display: connected\n" : "display: none, video off\n");
+			}
+		}
+
+		uint32_t frac_us = second >= 0 ? (uint32_t)(utc_us % 1000000) : 0;
+#if TIME_FROM_GPS
+		// Two flashes a second with a GPS fix, one without. Always on without a
+		// display, so the GPS state shows outdoors.
+		bool led_on = (config.blink_led || !display_on) && second >= 0 &&
+			(frac_us < LED_ON_US || (net_link_up() && frac_us >= 2 * LED_ON_US && frac_us < 3 * LED_ON_US));
+#else
+		bool led_on = config.blink_led && second >= 0 && frac_us < LED_ON_US;
+#endif
 		if (led_ok && led_on != led_shown) {
 			led_set(led_on);
 			led_shown = led_on;

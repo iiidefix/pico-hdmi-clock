@@ -113,6 +113,7 @@ static const field_t fields[] = {
 	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT, .key = "layout"},
 	{"Rotation", .offset = offsetof(config_t, rotation), .choices = rotation_names, .choice_count = 4, .key = "rotation"},
 	{"Pixel shift", .offset = offsetof(config_t, pixel_shift), .is_switch = true, .key = "pixel_shift"},
+	{"Display detect", .offset = offsetof(config_t, hpd), .is_switch = true, .key = "hpd"},
 	{"Title", false, offsetof(config_t, title), sizeof((config_t *)0)->title, 1, 0, true, false, false, "", .key = "title"},
 };
 

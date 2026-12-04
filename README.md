@@ -50,6 +50,27 @@ Connect the DVI Sock to these pins, and connect the grounds:
 | D2± | GP16, GP17 |
 | D1± | GP18, GP19 |
 
+#### Optional: display detect
+
+With this wiring and the menu entry "Display detect" on, the clock switches its video output off while no display is connected. It reads the display's hot plug detect (HPD) line, HDMI pin 19. The DVI Sock breaks out HPD and 5V as pads but connects them to nothing.
+
+![Display detect wiring on the Pico 2 W and DVI Sock, top view: a wire from the Sock pad 5 to VBUS (pin 40), R1 100 kΩ from the Sock pad HPD to GP11 (pin 15), R2 100 kΩ from GP11 to GND (pin 13), and an optional wire from the Sock pad CEC to GP10 (pin 14)](wiring-display-detect.svg)
+
+| From | To | Part |
+|---|---|---|
+| Sock 5V pad | Pico VBUS (pin 40) | Wire |
+| Sock HPD pad | Pico GP11 (pin 15) | 100 kΩ resistor |
+| Pico GP11 (pin 15) | Pico GND (pin 13) | 100 kΩ resistor, bridging pin 14 |
+| Sock CEC pad | Pico GP10 (pin 14) | Wire, optional |
+
+- The display raises HPD only while it gets 5 V on HDMI pin 18, so the 5V wire is needed.
+- HPD comes at up to 5 V. The two resistors halve it for the Pico's 3.3 V input.
+- VBUS has 5 V only while the Pico runs from USB power.
+- R2 bridges pin 14. If you add the CEC wire there, keep R2's leads clear of it.
+- The CEC wire is optional; the clock does not use CEC yet. GP11 (HPD) and GP10 (CEC) are the pins that the Feather's FPC adapter uses, so both boards match.
+
+Without the resistors, leave "Display detect" off: GP11 then floats and could switch the video off.
+
 ### Feather RP2350
 
 - [Adafruit Feather RP2350 with HSTX port](https://www.adafruit.com/product/6000)
@@ -171,6 +192,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Clock layout | `digital`: big digits. `analogue`: a clock face with hands on the left, the date, time zone and status on the right. `both`: the analogue layout with small digits above the date. Enter picks the next layout |
 | Rotation | Turns the picture by 0, 90, 180 or 270 degrees clockwise, for a monitor on its side or upside down. At 90 and 270 degrees the layouts stack: the face at the top, the text below. Enter picks the next step |
 | Pixel shift | On: the picture moves once a minute, so LCD and OLED screens do not keep a ghost image (burn-in). Each move is the width of the thickest digit or letter stroke, for example 22 pixels for the big digits at 720p. See [Pixel shift](#pixel-shift). Enter switches it on or off |
+| Display detect | On: the video output goes off while no display is connected, read from the HDMI hot plug detect (HPD) line on GPIO11. The Feather's adapter has this wiring built in, so it is on by default there. The Pico 2 W needs [extra wiring](#optional-display-detect), so it is off by default. Enter switches it on or off |
 | Title | Up to 32 characters, shown above the time. Lowercase letters show as capitals. The screen knows the letters A to Z, the digits and `- / _ + :`; other characters show as a gap. Empty: no title |
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
