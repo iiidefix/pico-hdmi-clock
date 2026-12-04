@@ -20,6 +20,7 @@ typedef struct {
 	uint8_t rotation; // quarter turns clockwise, 0 to 3
 	char config_secret[25]; // empty: the UDP configuration port stays closed
 	char title[33]; // shown above the time; empty: no title
+	bool pixel_shift; // move the picture a few pixels each minute, against burn-in
 	uint32_t crc;
 } config_t;
 

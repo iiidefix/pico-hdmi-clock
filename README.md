@@ -165,6 +165,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Blink LED | On: the board LED flashes for 0.1 s at the start of each second. Enter switches it on or off |
 | Clock layout | `digital`: big digits. `analogue`: a clock face with hands on the left, the date, time zone and status on the right. `both`: the analogue layout with small digits above the date. Enter picks the next layout |
 | Rotation | Turns the picture by 0, 90, 180 or 270 degrees clockwise, for a monitor on its side or upside down. At 90 and 270 degrees the layouts stack: the face at the top, the text below. Enter picks the next step |
+| Pixel shift | On: the picture moves once a minute, so LCD and OLED screens do not keep a ghost image (burn-in). Each move is the width of the thickest digit or letter stroke, for example 22 pixels for the big digits at 720p. See [Pixel shift](#pixel-shift). Enter switches it on or off |
 | Title | Up to 32 characters, shown above the time. Lowercase letters show as capitals. The screen knows the letters A to Z, the digits and `- / _ + :`; other characters show as a gap. Empty: no title |
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
@@ -173,6 +174,33 @@ If the link stays down for a minute, the Pico switches the video output off for 
 The Feather has no Wi-Fi, so its menu does not show the Wi-Fi SSID, Wi-Fi password, NTP server, Config secret and Maximum sync age entries.
 
 The settings survive power cycles and firmware updates.
+
+### Pixel shift
+
+With "Pixel shift" on, the picture moves to the next of 9 positions once a minute, counted from power-on. After 9 minutes it starts over. The positions form a 3x3 grid around the normal position, visited clockwise:
+
+| Minute | Direction |
+|---|---|
+| 0 | None: the normal position |
+| 1 | Right |
+| 2 | Down and right |
+| 3 | Down |
+| 4 | Down and left |
+| 5 | Left |
+| 6 | Up and left |
+| 7 | Up |
+| 8 | Up and right |
+
+The directions are those of the monitor's panel, also when the picture is rotated.
+
+Each step is the width of the thickest digit or letter stroke in the layout, so a stroke moves fully off the pixels it covered. The clock hands do not count, because they move anyway. Steps in pixels:
+
+| Layout | 1280x720 | 800x480 | 640x480 |
+|---|---|---|---|
+| `digital`, landscape | 22 | 15 | 12 |
+| `digital`, portrait | 16 | 10 | 10 |
+| `both` | 14 | 8 | 6 |
+| `analogue` | 7 | 5 | 3 |
 
 ### Settings over the network
 

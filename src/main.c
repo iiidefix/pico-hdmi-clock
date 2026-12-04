@@ -147,6 +147,7 @@ int main(void) {
 		if (second != shown_second || status != shown_status || label_changed) {
 			uint32_t *fb = video_back_buffer();
 			draw_clear(fb);
+			draw_shift(config.pixel_shift ? (uint32_t)(now / 60000000) : 0);
 			struct tm local = {.tm_hour = -1};
 			if (second >= 0) {
 				timekeep_local(second, zone_rule(config.tz_rule), &local);

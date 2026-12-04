@@ -20,6 +20,12 @@ typedef enum {
 // title in the landscape digital layout.
 void draw_init(draw_layout_t layout, int rotation, bool has_title);
 
+// Moves everything drawn after this call. Each minute picks the next of 9
+// positions on a 3x3 grid. The step is the thickest stroke of the digits and
+// letters in the layout, so no pixel stays lit for long. Minute 0 is the
+// unshifted position.
+void draw_shift(uint32_t minute);
+
 // Clears the framebuffer to black.
 void draw_clear(uint32_t *fb);
 

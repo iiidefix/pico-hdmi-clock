@@ -110,7 +110,18 @@ static struct {
 	const digit_size_t *col_digits;
 	int date_scale, text_scale;
 	int title_y, time_y, date_y, zone_y, label_y; // the rows of landscape digital
+	int shift_step; // the thickest stroke of the digits and letters on screen
+	int shift_x, shift_y; // the pixel shift, on the screen after the rotation
 } g;
+
+// The pixel shift positions, in steps of g.shift_step. Each is one step from the
+// one before it. A full step moves a stroke off all the pixels it covered.
+static const int8_t shifts[9][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+
+void draw_shift(uint32_t minute) {
+	g.shift_x = shifts[minute % 9][0] * g.shift_step;
+	g.shift_y = shifts[minute % 9][1] * g.shift_step;
+}
 
 // Segments of a digit: a top, b upper right, c lower right, d bottom,
 // e lower left, f upper left, g middle.
@@ -156,6 +167,11 @@ static void set_pixel(uint32_t *fb, int x, int y) {
 	} else if (g.rotation == 3) {
 		px = y;
 		py = VIDEO_HEIGHT - 1 - x;
+	}
+	px += g.shift_x;
+	py += g.shift_y;
+	if (px < 0 || py < 0 || px >= VIDEO_WIDTH || py >= VIDEO_HEIGHT) {
+		return;
 	}
 	fb[py * VIDEO_WORDS_PER_LINE + px / 32] |= 1u << (px % 32);
 }
@@ -526,5 +542,13 @@ void draw_init(draw_layout_t layout, int rotation, bool has_title) {
 		g.col_x = MARGIN;
 		g.col_w = g.w - 2 * MARGIN;
 		g.col_cy = (g.face_cy + FACE_R + MARGIN + g.h) / 2;
+	}
+	// The hands move anyway, so only the digits and letters count.
+	if (!g.stacked) {
+		g.shift_step = THICK > DATE_SCALE ? THICK : DATE_SCALE;
+	} else if (layout == LAYOUT_ANALOGUE) {
+		g.shift_step = g.date_scale;
+	} else {
+		g.shift_step = g.col_digits->thick > g.date_scale ? g.col_digits->thick : g.date_scale;
 	}
 }
