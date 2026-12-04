@@ -85,7 +85,7 @@ int main(void) {
 
 	stdio_init_all();
 	config_load();
-	draw_init(config.clock_layout < LAYOUT_COUNT ? config.clock_layout : LAYOUT_DIGITAL, config.rotation % 4);
+	draw_init(config.clock_layout < LAYOUT_COUNT ? config.clock_layout : LAYOUT_DIGITAL, config.rotation % 4, config.title[0] != 0);
 
 	menu_init(menu_get_utc, menu_set_utc);
 	video_claim_dma();
@@ -151,6 +151,7 @@ int main(void) {
 			if (second >= 0) {
 				timekeep_local(second, zone_rule(config.tz_rule), &local);
 			}
+			draw_title(fb, config.title);
 			draw_time(fb, local.tm_hour, local.tm_min, local.tm_sec);
 			if (second >= 0) {
 				draw_date(fb, local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);

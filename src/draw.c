@@ -15,21 +15,18 @@
 #define THICK 22
 #define COLON_W 44
 #define GAP 20
-#define TIME_Y 90
 #elif VIDEO_800X480
 #define DIGIT_W 80
 #define DIGIT_H 160
 #define THICK 15
 #define COLON_W 30
 #define GAP 15
-#define TIME_Y 70
 #else
 #define DIGIT_W 64
 #define DIGIT_H 128
 #define THICK 12
 #define COLON_W 24
 #define GAP 12
-#define TIME_Y 132
 #endif
 
 // The analogue layouts put the clock face on the left (landscape) or at the
@@ -70,7 +67,7 @@
 
 // The blocks of the right column, collected until draw_finish() places them.
 // Scale 0 is the time in small digits.
-#define COLUMN_BLOCKS 4
+#define COLUMN_BLOCKS 5
 static struct {
 	char text[80];
 	int scale;
@@ -112,6 +109,7 @@ static struct {
 	int col_x, col_w, col_cy; // the column: left edge, width, vertical center
 	const digit_size_t *col_digits;
 	int date_scale, text_scale;
+	int title_y, time_y, date_y, zone_y, label_y; // the rows of landscape digital
 } g;
 
 // Segments of a digit: a top, b upper right, c lower right, d bottom,
@@ -262,7 +260,7 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 	// A negative hours value draws dashes: --:--:--
 	int digits[6] = {hours < 0 ? -1 : hours / 10, hours < 0 ? -1 : hours % 10, hours < 0 ? -1 : minutes / 10, hours < 0 ? -1 : minutes % 10, hours < 0 ? -1 : seconds / 10, hours < 0 ? -1 : seconds % 10};
 	if (!g.stacked) {
-		draw_digits(fb, &big_digits, (g.w - digits_width(&big_digits)) / 2, TIME_Y, digits);
+		draw_digits(fb, &big_digits, (g.w - digits_width(&big_digits)) / 2, g.time_y, digits);
 		return;
 	}
 	if (g.layout != LAYOUT_DIGITAL) {
@@ -278,28 +276,24 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 // leftmost pixel first.
 #define GLYPH_W 5
 #define GLYPH_H 7
-#define DATE_Y (TIME_Y + DIGIT_H + 36)
 #if VIDEO_720P
 #define DATE_SCALE 10
 #define ZONE_SCALE 5
 #define ZONE_SMALL_SCALE 3
-#define ZONE_Y (DATE_Y + 100)
 #define LABEL_SCALE 6
-#define LABEL_Y 560
+#define TITLE_SCALE 5
 #elif VIDEO_800X480
 #define DATE_SCALE 8
 #define ZONE_SCALE 4
 #define ZONE_SMALL_SCALE 3
-#define ZONE_Y (DATE_Y + 76)
 #define LABEL_SCALE 5
-#define LABEL_Y 420
+#define TITLE_SCALE 4
 #else
 #define DATE_SCALE 6
 #define ZONE_SCALE 3
 #define ZONE_SMALL_SCALE 2
-#define ZONE_Y (DATE_Y + 58)
 #define LABEL_SCALE 4
-#define LABEL_Y 410
+#define TITLE_SCALE 5
 #endif
 
 static const struct {
@@ -397,6 +391,25 @@ static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
 	}
 }
 
+void draw_title(uint32_t *fb, const char *text) {
+	char upper[80];
+	snprintf(upper, sizeof upper, "%s", text);
+	for (char *p = upper; *p; p++) {
+		*p = (char)toupper((unsigned char)*p);
+	}
+	if (g.stacked) {
+		column_add(upper, g.text_scale);
+		return;
+	}
+	// A long title gets a smaller size, so it fits on the screen.
+	int n = (int)strlen(upper);
+	int scale = TITLE_SCALE;
+	while (scale > 1 && n * (GLYPH_W + 1) * scale - scale > g.w - 2 * MARGIN) {
+		scale--;
+	}
+	draw_text(fb, g.title_y, scale, upper);
+}
+
 void draw_date(uint32_t *fb, int year, int month, int day) {
 	char text[16];
 	snprintf(text, sizeof text, "%04d-%02d-%02d", year, month, day);
@@ -404,7 +417,7 @@ void draw_date(uint32_t *fb, int year, int month, int day) {
 		column_add(text, g.date_scale);
 		return;
 	}
-	draw_text(fb, DATE_Y, DATE_SCALE, text);
+	draw_text(fb, g.date_y, DATE_SCALE, text);
 }
 
 void draw_zone(uint32_t *fb, const char *name, int offset_min) {
@@ -428,7 +441,7 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 	}
 	// A long zone name gets the smaller size, so it fits on the screen.
 	int scale = n * (GLYPH_W + 1) * ZONE_SCALE - ZONE_SCALE <= g.w ? ZONE_SCALE : ZONE_SMALL_SCALE;
-	draw_text(fb, ZONE_Y, scale, text);
+	draw_text(fb, g.zone_y, scale, text);
 }
 
 void draw_label(uint32_t *fb, const char *text) {
@@ -439,7 +452,7 @@ void draw_label(uint32_t *fb, const char *text) {
 	// A long label gets a smaller size, so it fits on the screen.
 	int n = (int)strlen(text);
 	int scale = n * (GLYPH_W + 1) * LABEL_SCALE - LABEL_SCALE <= g.w ? LABEL_SCALE : LABEL_SCALE * 2 / 3;
-	draw_text(fb, LABEL_Y, scale, text);
+	draw_text(fb, g.label_y, scale, text);
 }
 
 // The height of a column block. Text has one line per part between two spaces.
@@ -471,7 +484,7 @@ void draw_finish(uint32_t *fb) {
 	column_count = 0;
 }
 
-void draw_init(draw_layout_t layout, int rotation) {
+void draw_init(draw_layout_t layout, int rotation, bool has_title) {
 	g.layout = layout;
 	g.rotation = rotation;
 	bool portrait = rotation % 2;
@@ -481,7 +494,17 @@ void draw_init(draw_layout_t layout, int rotation) {
 	g.col_digits = &small_digits;
 	g.date_scale = COL_DATE_SCALE;
 	g.text_scale = COL_SCALE;
-	if (!portrait) {
+	if (!portrait && layout == LAYOUT_DIGITAL) {
+		// The rows stack with BLOCK_GAP between them, centered as one block. Each
+		// row keeps its space while empty, so the time does not move.
+		int title_h = has_title ? GLYPH_H * TITLE_SCALE + BLOCK_GAP : 0;
+		int total = title_h + DIGIT_H + GLYPH_H * (DATE_SCALE + ZONE_SCALE + LABEL_SCALE) + 3 * BLOCK_GAP;
+		g.title_y = (g.h - total) / 2;
+		g.time_y = g.title_y + title_h;
+		g.date_y = g.time_y + DIGIT_H + BLOCK_GAP;
+		g.zone_y = g.date_y + GLYPH_H * DATE_SCALE + BLOCK_GAP;
+		g.label_y = g.zone_y + GLYPH_H * ZONE_SCALE + BLOCK_GAP;
+	} else if (!portrait) {
 		// The face on the left, the column on the right.
 		g.face_cx = FACE_MARGIN + FACE_R;
 		g.face_cy = g.h / 2;

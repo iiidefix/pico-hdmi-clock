@@ -19,6 +19,7 @@ typedef struct {
 	uint8_t clock_layout; // a draw_layout_t value: digital, analogue or both
 	uint8_t rotation; // quarter turns clockwise, 0 to 3
 	char config_secret[25]; // empty: the UDP configuration port stays closed
+	char title[33]; // shown above the time; empty: no title
 	uint32_t crc;
 } config_t;
 

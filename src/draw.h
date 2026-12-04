@@ -1,6 +1,7 @@
 #ifndef DRAW_H
 #define DRAW_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 // The screen layouts. In the analogue layout the clock face sits on the left
@@ -15,11 +16,17 @@ typedef enum {
 
 // Sets the layout and the rotation in quarter turns clockwise (0 to 3). At 1
 // and 3 the screen is in portrait: the analogue layouts put the face at the
-// top, and every layout stacks the text below.
-void draw_init(draw_layout_t layout, int rotation);
+// top, and every layout stacks the text below. `has_title` makes room for the
+// title in the landscape digital layout.
+void draw_init(draw_layout_t layout, int rotation, bool has_title);
 
 // Clears the framebuffer to black.
 void draw_clear(uint32_t *fb);
+
+// Draws a title at the top of the screen, or as the first block of the column.
+// Call it before draw_time(). Lowercase letters show as capitals. Characters
+// without a glyph show as a gap. An empty title draws nothing.
+void draw_title(uint32_t *fb, const char *text);
 
 // Draws HH:MM:SS in large seven-segment digits, centered on the screen.
 // Pass a negative `hours` to draw --:--:-- instead. In the other layouts it

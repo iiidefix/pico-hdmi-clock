@@ -18,11 +18,11 @@ The screen shows:
 
 The menu entry "Clock layout" picks one of three layouts: `digital`, `analogue` and `both`:
 
-![The digital layout at 720p](screenshot-digital.png)
+![The digital layout at 720p, with the title "Test Room 1"](screenshot-digital.png)
 
-![The analogue layout at 720p](screenshot-analogue.png)
+![The analogue layout at 720p, with a title](screenshot-analogue.png)
 
-![The layout with both clocks at 720p](screenshot-both.png)
+![The layout with both clocks at 720p, with a title](screenshot-both.png)
 
 The picture is grey on black, in one of three video modes:
 
@@ -165,6 +165,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Blink LED | On: the board LED flashes for 0.1 s at the start of each second. Enter switches it on or off |
 | Clock layout | `digital`: big digits. `analogue`: a clock face with hands on the left, the date, time zone and status on the right. `both`: the analogue layout with small digits above the date. Enter picks the next layout |
 | Rotation | Turns the picture by 0, 90, 180 or 270 degrees clockwise, for a monitor on its side or upside down. At 90 and 270 degrees the layouts stack: the face at the top, the text below. Enter picks the next step |
+| Title | Up to 32 characters, shown above the time. Lowercase letters show as capitals. The screen knows the letters A to Z, the digits and `- / _ + :`; other characters show as a gap. Empty: no title |
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
 | Quit without saving | Drops the changes |

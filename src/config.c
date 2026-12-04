@@ -12,8 +12,9 @@
 // block at the end of the 16 MB flash window (the RP2350-E10 workaround), and the
 // 4 MB flash repeats through that window, so that block lands in the last sector.
 #define CONFIG_OFFSET (PICO_FLASH_SIZE_BYTES - 2 * FLASH_SECTOR_SIZE)
+#define CONFIG_PAGES 2
 
-_Static_assert(sizeof(config_t) <= FLASH_PAGE_SIZE, "the settings must fit in one flash page");
+_Static_assert(sizeof(config_t) <= CONFIG_PAGES * FLASH_PAGE_SIZE, "the settings must fit in two flash pages");
 
 config_t config;
 
@@ -54,6 +55,7 @@ void config_load(void) {
 		config.ntp_server[sizeof config.ntp_server - 1] = 0;
 		config.tz_rule[sizeof config.tz_rule - 1] = 0;
 		config.config_secret[sizeof config.config_secret - 1] = 0;
+		config.title[sizeof config.title - 1] = 0;
 	} else {
 		load_defaults();
 	}
@@ -74,12 +76,12 @@ const char *config_check(const config_t *c) {
 
 static void write_flash(void *param) {
 	flash_range_erase(CONFIG_OFFSET, FLASH_SECTOR_SIZE);
-	flash_range_program(CONFIG_OFFSET, param, FLASH_PAGE_SIZE);
+	flash_range_program(CONFIG_OFFSET, param, CONFIG_PAGES * FLASH_PAGE_SIZE);
 }
 
 bool config_save(const config_t *c) {
 	// Zero the unused bytes, so the same settings always give the same CRC.
-	static uint8_t page[FLASH_PAGE_SIZE];
+	static uint8_t page[CONFIG_PAGES * FLASH_PAGE_SIZE];
 	memset(page, 0, sizeof page);
 	config_t *out = (config_t *)page;
 	*out = *c;
