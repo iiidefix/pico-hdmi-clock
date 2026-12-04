@@ -71,8 +71,8 @@ endif()
 
 if(PICO_BOARD STREQUAL "pico2_w")
 	# Time from NTP over Wi-Fi.
-	target_sources(pico_hdmi_clock PRIVATE src/net.c)
-	target_link_libraries(pico_hdmi_clock PRIVATE pico_cyw43_arch_lwip_poll pico_lwip_sntp)
+	target_sources(pico_hdmi_clock PRIVATE src/net.c src/remote.c)
+	target_link_libraries(pico_hdmi_clock PRIVATE pico_cyw43_arch_lwip_poll pico_lwip_sntp pico_rand pico_sha256)
 	if(NOT VIDEO_MODE STREQUAL "640x480")
 		# The Wi-Fi chip bus clock: at 720p 185 MHz / 3 = 62 MHz PIO clock. The
 		# default divider 2 gives 93 MHz, which is too fast. At 800x480 the

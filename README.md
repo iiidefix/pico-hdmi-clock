@@ -158,6 +158,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Wi-Fi SSID | Network name |
 | Wi-Fi password | 8 to 63 characters |
 | NTP server | Time server |
+| Config secret | 8 to 24 characters. Empty: settings over the network are off. See [Settings over the network](#settings-over-the-network) |
 | Time zone | One of 50 named zones, or a custom POSIX rule |
 | Re-sync interval | 15 to 86400 seconds. On the Feather: how often a GPS fix re-syncs the clock |
 | Maximum sync age | 75 to 2592000 seconds, at least the re-sync interval + 60 |
@@ -168,9 +169,21 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Save and reboot | Saves the settings and restarts the clock |
 | Quit without saving | Drops the changes |
 
-The Feather has no Wi-Fi, so its menu does not show the Wi-Fi SSID, Wi-Fi password, NTP server and Maximum sync age entries.
+The Feather has no Wi-Fi, so its menu does not show the Wi-Fi SSID, Wi-Fi password, NTP server, Config secret and Maximum sync age entries.
 
 The settings survive power cycles and firmware updates.
+
+### Settings over the network
+
+On the Pico 2 W, `clockctl.sh` shows the same menu over the network, once a config secret is set. It runs on macOS and Linux and needs `bash`, `nc` and `openssl`:
+
+```sh
+./clockctl.sh CLOCK_ADDRESS
+```
+
+Replace `CLOCK_ADDRESS` with the clock's IP address. The script asks for the config secret, or reads it from the variable `CLOCK_SECRET`. The keys work as in the USB menu. Text values are typed on a line of their own; Enter alone keeps the old value. "Save and reboot" sends the changes, and the clock saves them and restarts. The script does not set the date and time.
+
+How it works: the clock listens on UDP port 7023. Each request needs a fresh one-time number (nonce) from the clock and an HMAC-SHA256 signature made with the config secret. A wrong secret uses up the nonce. The settings travel unencrypted, except the passwords, which the clock never sends. Use a long random secret: someone who records a request can try to guess the secret offline.
 
 ### Set the time by hand
 

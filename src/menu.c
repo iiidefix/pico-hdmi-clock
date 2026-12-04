@@ -27,6 +27,7 @@ typedef struct {
 	bool is_switch; // on or off; Enter toggles it
 	const char *const *choices; // one of these, stored as a uint8_t index; Enter picks the next
 	uint8_t choice_count;
+	const char *key; // the name in remote configuration
 } field_t;
 
 static const char *const layout_names[LAYOUT_COUNT] = {"digital", "analogue", "both"};
@@ -35,25 +36,26 @@ static const char *const rotation_names[] = {"0 degrees", "90 degrees clockwise"
 static const field_t fields[] = {
 #if !TIME_FROM_GPS
 	// Only boards with Wi-Fi.
-	{"Wi-Fi SSID", false, offsetof(config_t, ssid), sizeof((config_t *)0)->ssid, 1, 0, true, false, false, ""},
-	{"Wi-Fi password", false, offsetof(config_t, password), sizeof((config_t *)0)->password, 8, 0, true, true, false, ""},
-	{"NTP server", false, offsetof(config_t, ntp_server), sizeof((config_t *)0)->ntp_server, 1, 0, false, false, true, ""},
+	{"Wi-Fi SSID", false, offsetof(config_t, ssid), sizeof((config_t *)0)->ssid, 1, 0, true, false, false, "", .key = "ssid"},
+	{"Wi-Fi password", false, offsetof(config_t, password), sizeof((config_t *)0)->password, 8, 0, true, true, false, "", .key = "password"},
+	{"NTP server", false, offsetof(config_t, ntp_server), sizeof((config_t *)0)->ntp_server, 1, 0, false, false, true, "", .key = "ntp_server"},
+	{"Config secret", false, offsetof(config_t, config_secret), sizeof((config_t *)0)->config_secret, 8, 0, true, true, false, "", .key = "config_secret"},
 #endif
-	{"Time zone", false, offsetof(config_t, tz_rule), sizeof((config_t *)0)->tz_rule, 1, 0, false, false, true, ""},
-	{"Re-sync interval", true, offsetof(config_t, resync_interval_s), 0, 15, 86400, false, false, false, " s"},
+	{"Time zone", false, offsetof(config_t, tz_rule), sizeof((config_t *)0)->tz_rule, 1, 0, false, false, true, "", .key = "tz"},
+	{"Re-sync interval", true, offsetof(config_t, resync_interval_s), 0, 15, 86400, false, false, false, " s", .key = "resync_interval"},
 #if !TIME_FROM_GPS
 	// Only the Wi-Fi status label uses it.
-	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s"},
+	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s", .key = "max_sync_age"},
 #endif
-	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true},
-	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT},
-	{"Rotation", .offset = offsetof(config_t, rotation), .choices = rotation_names, .choice_count = 4},
+	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true, .key = "blink_led"},
+	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT, .key = "layout"},
+	{"Rotation", .offset = offsetof(config_t, rotation), .choices = rotation_names, .choice_count = 4, .key = "rotation"},
 };
 
 #if TIME_FROM_GPS
 #define FIELD_TZ 0
 #else
-#define FIELD_TZ 3
+#define FIELD_TZ 4
 #endif
 #define ZONE_ROWS 14
 #define FIELD_COUNT (sizeof fields / sizeof fields[0])
@@ -236,6 +238,51 @@ static void start_edit(void) {
 	message = "";
 }
 
+// Checks a value for a setting and stores it in c. A switch takes on or off, a
+// choice its name or the name's first word, for example 90 for "90 degrees
+// clockwise". Returns an error text or NULL.
+static const char *store_value(config_t *c, const field_t *f, const char *text) {
+	size_t len = strlen(text);
+	if (f->is_switch) {
+		if (strcmp(text, "on") != 0 && strcmp(text, "off") != 0) {
+			return "Use on or off.";
+		}
+		*(bool *)value_of(c, f) = strcmp(text, "on") == 0;
+		return NULL;
+	}
+	if (f->choices) {
+		for (uint8_t i = 0; i < f->choice_count; i++) {
+			const char *name = f->choices[i];
+			size_t word = strcspn(name, " ");
+			if (strcmp(text, name) == 0 || (len == word && strncmp(text, name, word) == 0)) {
+				*(uint8_t *)value_of(c, f) = i;
+				return NULL;
+			}
+		}
+		return "This choice does not exist.";
+	}
+	if (f->is_number) {
+		char *end;
+		unsigned long n = strtoul(text, &end, 10);
+		if (len == 0 || *end || n < f->min || n > f->max) {
+			return "The value is out of range.";
+		}
+		*(uint32_t *)value_of(c, f) = (uint32_t)n;
+		return NULL;
+	}
+	if (len == 0 ? !f->optional : len < f->min) {
+		return f->secret ? "The password needs 8 characters or more." : "The text is too short.";
+	}
+	if (len >= f->size) {
+		return "The text is too long.";
+	}
+	if (f->no_space && strchr(text, ' ')) {
+		return "The text must not contain spaces.";
+	}
+	memcpy(value_of(c, f), text, len + 1);
+	return NULL;
+}
+
 // Checks the typed value and stores it in the draft. Returns an error text or NULL.
 static const char *accept_edit(void) {
 	edit[edit_len] = 0;
@@ -247,23 +294,47 @@ static const char *accept_edit(void) {
 		set_time(utc_s, 0, time_us_64());
 		return NULL;
 	}
-	const field_t *f = &fields[selected];
-	if (f->is_number) {
-		unsigned long n = strtoul(edit, NULL, 10);
-		if (edit_len == 0 || n < f->min || n > f->max) {
-			return "The value is out of range.";
+	return store_value(&draft, &fields[selected], edit);
+}
+
+const char *menu_set_setting(config_t *c, const char *key, const char *value) {
+	for (size_t i = 0; i < FIELD_COUNT; i++) {
+		if (strcmp(fields[i].key, key) == 0) {
+			return store_value(c, &fields[i], value);
 		}
-		*(uint32_t *)value_of(&draft, f) = (uint32_t)n;
-		return NULL;
 	}
-	if (edit_len == 0 ? !f->optional : edit_len < f->min) {
-		return f->secret ? "A Wi-Fi password needs 8 to 63 characters." : "The text is too short.";
+	return "There is no such setting.";
+}
+
+size_t menu_list_settings(const config_t *c, char *out, size_t size) {
+	size_t n = 0;
+	for (size_t i = 0; i < FIELD_COUNT && n < size; i++) {
+		const field_t *f = &fields[i];
+		const void *v = (const char *)c + f->offset;
+		n += snprintf(out + n, size - n, "%s\t%s\t", f->key, f->label);
+		if (n >= size) {
+			break;
+		}
+		if (f->is_switch) {
+			n += snprintf(out + n, size - n, "switch\t%s\n", *(const bool *)v ? "on" : "off");
+		} else if (f->choices) {
+			n += snprintf(out + n, size - n, "choice:");
+			for (uint8_t k = 0; k < f->choice_count && n < size; k++) {
+				n += snprintf(out + n, size - n, "%s%s", k ? "," : "", f->choices[k]);
+			}
+			uint8_t k = *(const uint8_t *)v;
+			if (n < size) {
+				n += snprintf(out + n, size - n, "\t%s\n", f->choices[k < f->choice_count ? k : 0]);
+			}
+		} else if (f->is_number) {
+			n += snprintf(out + n, size - n, "number:%s\t%lu\n", f->unit, (unsigned long)*(const uint32_t *)v);
+		} else if (f->secret) {
+			n += snprintf(out + n, size - n, "secret\t%s\n", *(const char *)v ? "(set)" : "");
+		} else {
+			n += snprintf(out + n, size - n, "text\t%s\n", (const char *)v);
+		}
 	}
-	if (f->no_space && strchr(edit, ' ')) {
-		return "The text must not contain spaces.";
-	}
-	memcpy(value_of(&draft, f), edit, edit_len + 1);
-	return NULL;
+	return n < size ? n : size - 1;
 }
 
 static void save_and_reboot(void) {

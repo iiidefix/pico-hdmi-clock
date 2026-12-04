@@ -2,6 +2,7 @@
 #define MENU_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // A text menu on the USB serial port. Press any key in a terminal program to
@@ -23,5 +24,21 @@ void menu_poll(void);
 
 // True while the menu is on screen. The log must stay quiet then.
 bool menu_is_open(void);
+
+#include "config.h"
+
+// Remote configuration uses the menu's settings and checks. Each setting has a
+// key, for example ssid, tz or rotation.
+
+// Sets one setting in c, with the same checks as the menu. Returns an error text
+// or NULL.
+const char *menu_set_setting(config_t *c, const char *key, const char *value);
+
+// Writes the settings in menu order, one line each: key, label, type and value,
+// separated by tabs. The type is text, secret, switch, number: with the unit
+// after the colon, or choice: with the choices after the colon, separated by
+// commas. A secret shows as "(set)" or
+// empty. Returns the length.
+size_t menu_list_settings(const config_t *c, char *out, size_t size);
 
 #endif

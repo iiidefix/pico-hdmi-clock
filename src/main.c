@@ -15,6 +15,8 @@
 #include "net.h"
 #if TIME_FROM_GPS
 #include "net_gps.h"
+#else
+#include "remote.h"
 #endif
 #include "timekeep.h"
 #include "video.h"
@@ -94,6 +96,9 @@ int main(void) {
 #if !TIME_FROM_GPS
 	// Scan before the video starts: the video can jam the channel.
 	clocks_for_channel(net_ok ? net_find_channel() : 0);
+	if (net_ok) {
+		remote_init();
+	}
 #endif
 
 	draw_clear(video_back_buffer());

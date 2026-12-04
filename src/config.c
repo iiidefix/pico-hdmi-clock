@@ -53,6 +53,7 @@ void config_load(void) {
 		config.password[sizeof config.password - 1] = 0;
 		config.ntp_server[sizeof config.ntp_server - 1] = 0;
 		config.tz_rule[sizeof config.tz_rule - 1] = 0;
+		config.config_secret[sizeof config.config_secret - 1] = 0;
 	} else {
 		load_defaults();
 	}
