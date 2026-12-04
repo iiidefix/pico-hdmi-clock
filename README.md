@@ -7,7 +7,7 @@ A digital clock on an HDMI monitor, driven by an RP2350 board. It runs on two bo
 | Raspberry Pi Pico 2 W | NTP (Network Time Protocol) over Wi-Fi | Adafruit DVI Sock |
 | Adafruit Feather RP2350 | GPS and a battery-backed RTC (real-time clock), or set by hand | 22-pin FPC to DVI adapter |
 
-![The clock at 720p on a Blackmagic ATEM Mini Pro, time zone Europe/Berlin](screenshot.png)
+![The clock at 720p on a Blackmagic ATEM Mini Pro, time zone Europe/Berlin](docs/screenshot.png)
 
 The screen shows:
 
@@ -18,11 +18,11 @@ The screen shows:
 
 The menu entry "Clock layout" picks one of three layouts: `digital`, `analogue` and `both`:
 
-![The digital layout at 720p, with the title "Test Room 1"](screenshot-digital.png)
+![The digital layout at 720p, with the title "Test Room 1"](docs/screenshot-digital.png)
 
-![The analogue layout at 720p, with a title](screenshot-analogue.png)
+![The analogue layout at 720p, with a title](docs/screenshot-analogue.png)
 
-![The layout with both clocks at 720p, with a title](screenshot-both.png)
+![The layout with both clocks at 720p, with a title](docs/screenshot-both.png)
 
 The picture is grey on black, in one of three video modes:
 
@@ -54,7 +54,7 @@ Connect the DVI Sock to these pins, and connect the grounds:
 
 With this wiring and the menu entry "Display detect" on, the clock switches its video output off while no display is connected. It reads the display's hot plug detect (HPD) line, HDMI pin 19. The DVI Sock breaks out HPD and 5V as pads but connects them to nothing.
 
-![Display detect wiring on the Pico 2 W and DVI Sock, top view: a wire from the Sock pad 5 to VBUS (pin 40), R1 100 kΩ from the Sock pad HPD to GP11 (pin 15), R2 100 kΩ from GP11 to GND (pin 13), and an optional wire from the Sock pad CEC to GP10 (pin 14)](wiring-display-detect.svg)
+![Display detect wiring on the Pico 2 W and DVI Sock, top view: a wire from the Sock pad 5 to VBUS (pin 40), R1 100 kΩ from the Sock pad HPD to GP11 (pin 15), R2 100 kΩ from GP11 to GND (pin 13), and an optional wire from the Sock pad CEC to GP10 (pin 14)](docs/wiring-display-detect.svg)
 
 | From | To | Part |
 |---|---|---|
