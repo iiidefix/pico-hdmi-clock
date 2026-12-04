@@ -66,7 +66,7 @@ bool rtc_read(int64_t *utc_s, uint64_t *mono_us) {
 	char text[24];
 	snprintf(text, sizeof text, "20%02d-%02d-%02d %02d:%02d:%02d", bcd(r[6]), bcd(r[5] & 0x1f), bcd(r[3] & 0x3f),
 		bcd(r[2] & 0x3f), bcd(r[1] & 0x7f), bcd(r[0] & 0x7f));
-	return timekeep_parse_local(text, "UTC0", utc_s);
+	return timekeep_parse_utc(text, utc_s);
 }
 
 bool rtc_write(int64_t utc_s) {

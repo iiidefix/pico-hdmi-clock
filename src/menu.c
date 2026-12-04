@@ -370,6 +370,13 @@ static const char *store_value(config_t *c, const field_t *f, const char *text) 
 	if (f->no_space && strchr(text, ' ')) {
 		return "The text must not contain spaces.";
 	}
+	// The menu takes only printable keys. Remote values could hold a tab, which
+	// would break the settings list.
+	for (const char *p = text; *p; p++) {
+		if ((unsigned char)*p < 0x20 || *p == 0x7f) {
+			return "The text must not contain control characters.";
+		}
+	}
 	if (len > 0 && f->check) {
 		const char *err = f->check(text);
 		if (err) {

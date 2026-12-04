@@ -44,6 +44,8 @@ static void on_uart_rx(void) {
 				memcpy(done, line, line_len);
 				done[line_len] = 0;
 				done_start_us = line_start_us;
+				// The copy must be complete before the flag says so.
+				__compiler_memory_barrier();
 				done_ready = true;
 			}
 			line_len = 0;
@@ -117,7 +119,7 @@ static bool parse_rmc(char *s, gps_rmc_t *rmc) {
 	snprintf(text, sizeof text, "20%.2s-%.2s-%.2s %.2s:%.2s:%.2s", d + 4, d + 2, d, t, t + 2, t + 4);
 	// A leap second shows as second 60. Skip it; the next sentence brings the
 	// clock in line.
-	if (!timekeep_parse_local(text, "UTC0", &rmc->utc_s)) {
+	if (!timekeep_parse_utc(text, &rmc->utc_s)) {
 		return false;
 	}
 	rmc->utc_ms = t[6] == '.' ? (uint32_t)(atof(t + 6) * 1000 + 0.5) : 0;
@@ -129,9 +131,12 @@ bool gps_poll(gps_rmc_t *rmc) {
 	if (!done_ready) {
 		return false;
 	}
+	// Read the sentence only after the flag, and free it only after the copy.
+	__compiler_memory_barrier();
 	char s[LINE_MAX];
 	strcpy(s, done);
 	rmc->start_us = done_start_us;
+	__compiler_memory_barrier();
 	done_ready = false;
 
 	if (!checksum_ok(s)) {

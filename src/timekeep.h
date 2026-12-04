@@ -43,4 +43,8 @@ int timekeep_utc_offset_min(int64_t utc_s, const char *tz_rule);
 // if the text has another format or the date does not exist.
 bool timekeep_parse_local(const char *text, const char *tz_rule, int64_t *utc_s);
 
+// Reads a UTC date and time in the same format as timekeep_parse_local(). It
+// leaves TZ alone.
+bool timekeep_parse_utc(const char *text, int64_t *utc_s);
+
 #endif

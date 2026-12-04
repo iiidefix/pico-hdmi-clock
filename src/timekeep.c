@@ -61,7 +61,19 @@ static bool read_digits(const char *p, int count, int *value) {
 	return true;
 }
 
-bool timekeep_parse_local(const char *text, const char *tz_rule, int64_t *utc_s) {
+// Sets TZ to the rule, only if it changes. newlib's setenv() never frees the old
+// value, so switching back and forth would leak memory each time.
+static void use_rule(const char *tz_rule) {
+	const char *now = getenv("TZ");
+	if (!now || strcmp(now, tz_rule) != 0) {
+		setenv("TZ", tz_rule, 1);
+		tzset();
+	}
+}
+
+// Reads "YYYY-MM-DD HH:MM:SS" (a "T" may replace the space) into t, with ranges
+// checked. It does not check that the day exists in the month.
+static bool parse_fields(const char *text, struct tm *t) {
 	int year, month, day, hour, minute, second;
 	if (strlen(text) != 19 || text[4] != '-' || text[7] != '-' || (text[10] != ' ' && text[10] != 'T') || text[13] != ':' || text[16] != ':') {
 		return false;
@@ -75,24 +87,48 @@ bool timekeep_parse_local(const char *text, const char *tz_rule, int64_t *utc_s)
 	if (year < 2000 || year > last_year || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
 		return false;
 	}
-	struct tm t = {
+	*t = (struct tm){
 		.tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day,
 		.tm_hour = hour, .tm_min = minute, .tm_sec = second, .tm_isdst = -1,
 	};
-	setenv("TZ", tz_rule, 1);
-	tzset();
+	return true;
+}
+
+bool timekeep_parse_local(const char *text, const char *tz_rule, int64_t *utc_s) {
+	struct tm t;
+	if (!parse_fields(text, &t)) {
+		return false;
+	}
+	int month = t.tm_mon;
+	int day = t.tm_mday;
+	use_rule(tz_rule);
 	time_t result = mktime(&t);
 	// mktime moves a day that does not exist (30 February) to the next month.
-	if (result == (time_t)-1 || t.tm_mon != month - 1 || t.tm_mday != day) {
+	if (result == (time_t)-1 || t.tm_mon != month || t.tm_mday != day) {
 		return false;
 	}
 	*utc_s = (int64_t)result;
 	return true;
 }
 
+bool timekeep_parse_utc(const char *text, int64_t *utc_s) {
+	struct tm t;
+	if (!parse_fields(text, &t)) {
+		return false;
+	}
+	int64_t year = t.tm_year + 1900;
+	int month = t.tm_mon + 1;
+	int64_t days = days_from_civil(year, month, t.tm_mday);
+	// A day past the end of the month (30 February) does not exist.
+	if (days >= days_from_civil(month == 12 ? year + 1 : year, month == 12 ? 1 : month + 1, 1)) {
+		return false;
+	}
+	*utc_s = days * 86400 + t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec;
+	return true;
+}
+
 void timekeep_local(int64_t utc_s, const char *tz_rule, struct tm *local) {
-	setenv("TZ", tz_rule, 1);
-	tzset();
+	use_rule(tz_rule);
 	time_t t = (time_t)utc_s;
 	localtime_r(&t, local);
 }
