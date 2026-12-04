@@ -24,7 +24,7 @@ target_include_directories(pico_hdmi_clock PRIVATE src)
 
 # Default settings. The USB serial menu overrides them and keeps its own values in
 # flash. Pass them as CMake variables, for example -DNTP_SERVER=time.example.org.
-# A Wi-Fi password given here ends up in build/CMakeCache.txt.
+# A Wi-Fi password given here ends up in the CMakeCache.txt of the build folder.
 set(WIFI_SSID "" CACHE STRING "Default Wi-Fi network name (empty: set it in the menu)")
 set(WIFI_PASSWORD "" CACHE STRING "Default Wi-Fi password")
 set(NTP_SERVER "pool.ntp.org" CACHE STRING "NTP server name")
@@ -50,13 +50,8 @@ target_link_libraries(pico_hdmi_clock PRIVATE
 )
 
 # Video: 640x480 DVI, 800x480 for small HDMI displays, or 720p50 HDMI for the
-# ATEM. The Feather uses 720p50 by default.
-if(PICO_BOARD STREQUAL "pico2_w")
-	set(VIDEO_MODE_DEFAULT 640x480)
-else()
-	set(VIDEO_MODE_DEFAULT 1280x720)
-endif()
-set(VIDEO_MODE ${VIDEO_MODE_DEFAULT} CACHE STRING "Video mode: 640x480, 800x480 or 1280x720")
+# ATEM. Both boards use 720p50 by default.
+set(VIDEO_MODE 1280x720 CACHE STRING "Video mode: 640x480, 800x480 or 1280x720")
 set_property(CACHE VIDEO_MODE PROPERTY STRINGS 640x480 800x480 1280x720)
 if(VIDEO_MODE STREQUAL "1280x720")
 	target_sources(pico_hdmi_clock PRIVATE src/video_720p.c)

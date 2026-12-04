@@ -28,9 +28,9 @@ The picture is grey on black, in one of three video modes:
 
 | Mode | Default on | Works with |
 |---|---|---|
-| 640×480 at 60 Hz, DVI | Pico 2 W | Most monitors |
+| 640×480 at 60 Hz, DVI | – | Most monitors |
 | 800×480 at 60 Hz, CVT (as `hdmi_group=2`, `hdmi_mode=87`, `hdmi_cvt=800 480 60 6 0 0 0`) | – | Small HDMI displays with 800×480 pixels |
-| 1280×720 at 50 Hz, HDMI | Feather | Monitors and the Blackmagic ATEM Mini Pro |
+| 1280×720 at 50 Hz, HDMI | Both boards | Monitors and the Blackmagic ATEM Mini Pro |
 
 ## Hardware
 
@@ -104,21 +104,25 @@ export PICO_SDK_PATH=/path/to/pico-sdk
 make
 ```
 
-This builds for the Pico 2 W. The firmware is `build/pico_hdmi_clock.uf2`.
+This builds for the Pico 2 W at 720p. The firmware is `build/pico2_w/1280x720/pico_hdmi_clock.uf2`.
 
-For the Feather, use a separate build folder:
-
-```sh
-make BUILD=build/feather CMAKE_FLAGS="-DPICO_BOARD=adafruit_feather_rp2350"
-```
-
-The firmware is `build/feather/pico_hdmi_clock.uf2`.
-
-The Feather uses 720p by default. For another video mode, add `VIDEO_MODE` and use its own build folder:
+Pick the board with `PICO_BOARD` and the video mode with `VIDEO_MODE`. Each board and video mode has its own build folder, `build/<board>/<video mode>`:
 
 ```sh
-make BUILD=build/feather_640x480 CMAKE_FLAGS="-DPICO_BOARD=adafruit_feather_rp2350 -DVIDEO_MODE=640x480"
+make PICO_BOARD=adafruit_feather_rp2350
+make PICO_BOARD=adafruit_feather_rp2350 VIDEO_MODE=640x480
 ```
+
+| Command | Firmware |
+|---|---|
+| `make` | `build/pico2_w/1280x720/pico_hdmi_clock.uf2` |
+| `make VIDEO_MODE=640x480` | `build/pico2_w/640x480/pico_hdmi_clock.uf2` |
+| `make VIDEO_MODE=800x480` | `build/pico2_w/800x480/pico_hdmi_clock.uf2` |
+| `make PICO_BOARD=adafruit_feather_rp2350` | `build/adafruit_feather_rp2350/1280x720/pico_hdmi_clock.uf2` |
+| `make PICO_BOARD=adafruit_feather_rp2350 VIDEO_MODE=640x480` | `build/adafruit_feather_rp2350/640x480/pico_hdmi_clock.uf2` |
+| `make PICO_BOARD=adafruit_feather_rp2350 VIDEO_MODE=800x480` | `build/adafruit_feather_rp2350/800x480/pico_hdmi_clock.uf2` |
+
+`make clean` removes all build folders.
 
 ### Build-time defaults
 
@@ -137,14 +141,14 @@ make CMAKE_FLAGS="-DWIFI_SSID=name -DWIFI_PASSWORD=secret"
 | `RESYNC_INTERVAL_S` | `3600` |
 | `MAX_SYNC_AGE_S` | `86400` |
 
-CMake remembers these values until you run `make clean`. A Wi-Fi password passed this way is stored in `build/CMakeCache.txt` and in the firmware file. Do not share them.
+CMake remembers these values per build folder until you run `make clean`. A Wi-Fi password passed this way is stored in the `CMakeCache.txt` of the build folder and in the firmware file. Do not share them.
 
-These options pick the board and the video mode. They take effect only at build time:
+These options pick the board and the video mode. Pass them to `make` directly, not in `CMAKE_FLAGS`:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `PICO_BOARD` | `pico2_w` | `pico2_w` or `adafruit_feather_rp2350` |
-| `VIDEO_MODE` | `640x480` on the Pico 2 W, `1280x720` on the Feather | `640x480`, `800x480` or `1280x720` |
+| `VIDEO_MODE` | `1280x720` | `640x480`, `800x480` or `1280x720` |
 | `GPS_NMEA_DELAY_MS` | `0` | Feather: delay from the start of the second to the GPS time message |
 
 At 720p the RP2350 runs at about 185 MHz and 1.30 V.
