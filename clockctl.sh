@@ -60,7 +60,11 @@ items=$((count + 2))
 selected=0
 message=""
 
-trap 'printf "\033[0m"' EXIT
+# The menu draws on the terminal's alternate screen, so it leaves nothing in the
+# scrollback. The closing text shows on the normal screen.
+closing=""
+trap 'printf "\033[0m\033[?1049l"; if [ -n "$closing" ]; then printf "%s\n" "$closing"; fi' EXIT
+printf '\033[?1049h'
 
 show_value() {
 	local i=$1
@@ -181,7 +185,7 @@ while true; do
 	k) selected=$(((selected + items - 1) % items)) message="" ;;
 	j) selected=$(((selected + 1) % items)) message="" ;;
 	q)
-		printf '\033[2J\033[HMenu closed. Nothing saved.\n'
+		closing="Menu closed. Nothing saved."
 		exit 0
 		;;
 	"")
@@ -189,11 +193,11 @@ while true; do
 			edit "$selected"
 		elif [ "$selected" -eq "$item_save" ]; then
 			if save; then
-				printf '\033[2J\033[H%s\n' "$message"
+				closing=$message
 				exit 0
 			fi
 		else
-			printf '\033[2J\033[HMenu closed. Nothing saved.\n'
+			closing="Menu closed. Nothing saved."
 			exit 0
 		fi
 		;;
