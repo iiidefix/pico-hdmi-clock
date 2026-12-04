@@ -13,7 +13,10 @@ typedef enum {
 	LAYOUT_COUNT,
 } draw_layout_t;
 
-void draw_set_layout(draw_layout_t layout);
+// Sets the layout and the rotation in quarter turns clockwise (0 to 3). At 1
+// and 3 the screen is in portrait: the analogue layouts put the face at the
+// top, and every layout stacks the text below.
+void draw_init(draw_layout_t layout, int rotation);
 
 // Clears the framebuffer to black.
 void draw_clear(uint32_t *fb);

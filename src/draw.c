@@ -25,42 +25,32 @@
 #define TIME_Y 132
 #endif
 
-// The analogue clock face sits on the left. The date, zone and label stack in a
-// column on the right, centered on the face's height with BLOCK_GAP between
-// them. In the layout with both clocks, small digits sit at the top of the
-// column. COL_DATE_SCALE and COL_SCALE are the largest text scales.
+// The analogue layouts put the clock face on the left (landscape) or at the
+// top (portrait). The date, zone and label stack in a column beside or below
+// it, centered with BLOCK_GAP between them. In the layout with both clocks,
+// small digits sit at the top of the column. In portrait the digital layout
+// uses the column too, over the full width. COL_DATE_SCALE and COL_SCALE are
+// the largest text scales in the column.
 #if VIDEO_720P
 #define FACE_R 320
-#define FACE_CX 360
+#define FACE_MARGIN 40
 #define RING 6
 #define COLUMN_X 700
 #define COLUMN_W 540
 #define COL_DATE_SCALE 7
 #define COL_SCALE 4
 #define BLOCK_GAP 44
-#define SMALL_DIGIT_W 66
-#define SMALL_DIGIT_H 132
-#define SMALL_THICK 14
-#define SMALL_COLON_W 24
-#define SMALL_GAP 12
 #else
 #define FACE_R 190
-#define FACE_CX 210
+#define FACE_MARGIN 20
 #define RING 4
 #define COLUMN_X 404
 #define COLUMN_W 232
 #define COL_DATE_SCALE 3
 #define COL_SCALE 2
 #define BLOCK_GAP 24
-#define SMALL_DIGIT_W 28
-#define SMALL_DIGIT_H 56
-#define SMALL_THICK 6
-#define SMALL_COLON_W 10
-#define SMALL_GAP 5
 #endif
-#define FACE_CY (VIDEO_HEIGHT / 2)
-
-static draw_layout_t layout;
+#define MARGIN 20
 
 // The blocks of the right column, collected until draw_finish() places them.
 // Scale 0 is the time in small digits.
@@ -85,7 +75,25 @@ typedef struct {
 } digit_size_t;
 
 static const digit_size_t big_digits = {DIGIT_W, DIGIT_H, THICK, COLON_W, GAP};
-static const digit_size_t small_digits = {SMALL_DIGIT_W, SMALL_DIGIT_H, SMALL_THICK, SMALL_COLON_W, SMALL_GAP};
+#if VIDEO_720P
+static const digit_size_t small_digits = {66, 132, 14, 24, 12};
+static const digit_size_t portrait_digits = {84, 168, 16, 30, 14};
+#else
+static const digit_size_t small_digits = {28, 56, 6, 10, 5};
+static const digit_size_t portrait_digits = {56, 112, 10, 20, 9};
+#endif
+
+// Where things go. draw_init() fills it from the layout and the rotation.
+static struct {
+	draw_layout_t layout;
+	int rotation; // quarter turns clockwise
+	int w, h; // the screen as drawn, before the rotation
+	bool stacked; // all blocks go into the column: every layout but landscape digital
+	int face_cx, face_cy;
+	int col_x, col_w, col_cy; // the column: left edge, width, vertical center
+	const digit_size_t *col_digits;
+	int date_scale, text_scale;
+} g;
 
 // Segments of a digit: a top, b upper right, c lower right, d bottom,
 // e lower left, f upper left, g middle.
@@ -114,17 +122,34 @@ void draw_clear(uint32_t *fb) {
 	memset(fb, 0, VIDEO_HEIGHT * VIDEO_WORDS_PER_LINE * sizeof(uint32_t));
 }
 
+// Sets a pixel to white. It turns the drawing by the rotation and skips pixels
+// off the screen.
+static void set_pixel(uint32_t *fb, int x, int y) {
+	if (x < 0 || y < 0 || x >= g.w || y >= g.h) {
+		return;
+	}
+	int px = x;
+	int py = y;
+	if (g.rotation == 1) {
+		px = VIDEO_WIDTH - 1 - y;
+		py = x;
+	} else if (g.rotation == 2) {
+		px = VIDEO_WIDTH - 1 - x;
+		py = VIDEO_HEIGHT - 1 - y;
+	} else if (g.rotation == 3) {
+		px = y;
+		py = VIDEO_HEIGHT - 1 - x;
+	}
+	fb[py * VIDEO_WORDS_PER_LINE + px / 32] |= 1u << (px % 32);
+}
+
 // Sets the pixels of a rectangle to white.
 static void fill_rect(uint32_t *fb, int x, int y, int w, int h) {
 	for (int row = y; row < y + h; row++) {
 		for (int col = x; col < x + w; col++) {
-			fb[row * VIDEO_WORDS_PER_LINE + col / 32] |= 1u << (col % 32);
+			set_pixel(fb, col, row);
 		}
 	}
-}
-
-static void set_pixel(uint32_t *fb, int x, int y) {
-	fb[y * VIDEO_WORDS_PER_LINE + x / 32] |= 1u << (x % 32);
 }
 
 // Draws a line with round ends: a disc of the given radius at each step.
@@ -148,7 +173,7 @@ static void draw_line(uint32_t *fb, float x0, float y0, float x1, float y1, int 
 static void draw_ray(uint32_t *fb, float turns, float from, float to, int radius) {
 	float sx = sinf(turns * 2 * (float)M_PI) * FACE_R;
 	float sy = -cosf(turns * 2 * (float)M_PI) * FACE_R;
-	draw_line(fb, FACE_CX + sx * from, FACE_CY + sy * from, FACE_CX + sx * to, FACE_CY + sy * to, radius);
+	draw_line(fb, g.face_cx + sx * from, g.face_cy + sy * from, g.face_cx + sx * to, g.face_cy + sy * to, radius);
 }
 
 // Draws the analogue clock face with its ring and marks. Draws the hands only if
@@ -158,7 +183,7 @@ static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
 		for (int dx = -FACE_R; dx <= FACE_R; dx++) {
 			int d2 = dx * dx + dy * dy;
 			if (d2 <= FACE_R * FACE_R && d2 >= (FACE_R - RING) * (FACE_R - RING)) {
-				set_pixel(fb, FACE_CX + dx, FACE_CY + dy);
+				set_pixel(fb, g.face_cx + dx, g.face_cy + dy);
 			}
 		}
 	}
@@ -175,11 +200,7 @@ static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
 	draw_ray(fb, ((hours % 12) + minutes / 60.0f + seconds / 3600.0f) / 12, 0, 0.50f, RING + 1);
 	draw_ray(fb, (minutes + seconds / 60.0f) / 60, 0, 0.78f, RING / 2 + 1);
 	draw_ray(fb, seconds / 60.0f, -0.12f, 0.86f, RING / 4);
-	draw_line(fb, FACE_CX, FACE_CY, FACE_CX, FACE_CY, RING + 3);
-}
-
-void draw_set_layout(draw_layout_t l) {
-	layout = l;
+	draw_line(fb, g.face_cx, g.face_cy, g.face_cx, g.face_cy, RING + 3);
 }
 
 static void draw_digit(uint32_t *fb, const digit_size_t *d, int x, int y, int digit) {
@@ -221,12 +242,14 @@ static void draw_digits(uint32_t *fb, const digit_size_t *d, int x, int y, const
 void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 	// A negative hours value draws dashes: --:--:--
 	int digits[6] = {hours < 0 ? -1 : hours / 10, hours < 0 ? -1 : hours % 10, hours < 0 ? -1 : minutes / 10, hours < 0 ? -1 : minutes % 10, hours < 0 ? -1 : seconds / 10, hours < 0 ? -1 : seconds % 10};
-	if (layout == LAYOUT_DIGITAL) {
-		draw_digits(fb, &big_digits, (VIDEO_WIDTH - digits_width(&big_digits)) / 2, TIME_Y, digits);
+	if (!g.stacked) {
+		draw_digits(fb, &big_digits, (g.w - digits_width(&big_digits)) / 2, TIME_Y, digits);
 		return;
 	}
-	draw_face(fb, hours, minutes, seconds);
-	if (layout == LAYOUT_BOTH) {
+	if (g.layout != LAYOUT_DIGITAL) {
+		draw_face(fb, hours, minutes, seconds);
+	}
+	if (g.layout != LAYOUT_ANALOGUE) {
 		memcpy(column_digits, digits, sizeof column_digits);
 		column_add("", 0);
 	}
@@ -328,10 +351,10 @@ static void draw_text_at(uint32_t *fb, int cx, int y, int scale, const char *tex
 
 // Draws a text centered on the screen.
 static void draw_text(uint32_t *fb, int y, int scale, const char *text) {
-	draw_text_at(fb, VIDEO_WIDTH / 2, y, scale, text, (int)strlen(text));
+	draw_text_at(fb, g.w / 2, y, scale, text, (int)strlen(text));
 }
 
-// Draws a text in the column right of the clock face. Each part between two
+// Draws a text in the column. Each part between two
 // spaces in a row ("  ") gets its own line. A line too wide for the column gets
 // a smaller scale.
 static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
@@ -339,10 +362,10 @@ static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
 		const char *end = strstr(text, "  ");
 		int len = end ? (int)(end - text) : (int)strlen(text);
 		int scale = max_scale;
-		while (scale > 1 && len * (GLYPH_W + 1) * scale - scale > COLUMN_W) {
+		while (scale > 1 && len * (GLYPH_W + 1) * scale - scale > g.col_w) {
 			scale--;
 		}
-		draw_text_at(fb, COLUMN_X + COLUMN_W / 2, y, scale, text, len);
+		draw_text_at(fb, g.col_x + g.col_w / 2, y, scale, text, len);
 		y += (GLYPH_H + 4) * max_scale;
 		text += end ? len + 2 : len;
 	}
@@ -351,8 +374,8 @@ static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
 void draw_date(uint32_t *fb, int year, int month, int day) {
 	char text[16];
 	snprintf(text, sizeof text, "%04d-%02d-%02d", year, month, day);
-	if (layout != LAYOUT_DIGITAL) {
-		column_add(text, COL_DATE_SCALE);
+	if (g.stacked) {
+		column_add(text, g.date_scale);
 		return;
 	}
 	draw_text(fb, DATE_Y, DATE_SCALE, text);
@@ -373,30 +396,30 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 	for (char *p = text; *p; p++) {
 		*p = (char)toupper((unsigned char)*p);
 	}
-	if (layout != LAYOUT_DIGITAL) {
-		column_add(text, COL_SCALE);
+	if (g.stacked) {
+		column_add(text, g.text_scale);
 		return;
 	}
 	// A long zone name gets the smaller size, so it fits on the screen.
-	int scale = n * (GLYPH_W + 1) * ZONE_SCALE - ZONE_SCALE <= VIDEO_WIDTH ? ZONE_SCALE : ZONE_SMALL_SCALE;
+	int scale = n * (GLYPH_W + 1) * ZONE_SCALE - ZONE_SCALE <= g.w ? ZONE_SCALE : ZONE_SMALL_SCALE;
 	draw_text(fb, ZONE_Y, scale, text);
 }
 
 void draw_label(uint32_t *fb, const char *text) {
-	if (layout != LAYOUT_DIGITAL) {
-		column_add(text, COL_SCALE);
+	if (g.stacked) {
+		column_add(text, g.text_scale);
 		return;
 	}
 	// A long label gets a smaller size, so it fits on the screen.
 	int n = (int)strlen(text);
-	int scale = n * (GLYPH_W + 1) * LABEL_SCALE - LABEL_SCALE <= VIDEO_WIDTH ? LABEL_SCALE : LABEL_SCALE * 2 / 3;
+	int scale = n * (GLYPH_W + 1) * LABEL_SCALE - LABEL_SCALE <= g.w ? LABEL_SCALE : LABEL_SCALE * 2 / 3;
 	draw_text(fb, LABEL_Y, scale, text);
 }
 
 // The height of a column block. Text has one line per part between two spaces.
 static int block_height(int i) {
 	if (column[i].scale == 0) {
-		return small_digits.h;
+		return g.col_digits->h;
 	}
 	int lines = 1;
 	for (const char *p = column[i].text; (p = strstr(p, "  ")); p += 2) {
@@ -410,14 +433,49 @@ void draw_finish(uint32_t *fb) {
 	for (int i = 0; i < column_count; i++) {
 		total += block_height(i) + (i ? BLOCK_GAP : 0);
 	}
-	int y = FACE_CY - total / 2;
+	int y = g.col_cy - total / 2;
 	for (int i = 0; i < column_count; i++) {
 		if (column[i].scale == 0) {
-			draw_digits(fb, &small_digits, COLUMN_X + (COLUMN_W - digits_width(&small_digits)) / 2, y, column_digits);
+			draw_digits(fb, g.col_digits, g.col_x + (g.col_w - digits_width(g.col_digits)) / 2, y, column_digits);
 		} else {
 			draw_column(fb, y, column[i].scale, column[i].text);
 		}
 		y += block_height(i) + BLOCK_GAP;
 	}
 	column_count = 0;
+}
+
+void draw_init(draw_layout_t layout, int rotation) {
+	g.layout = layout;
+	g.rotation = rotation;
+	bool portrait = rotation % 2;
+	g.w = portrait ? VIDEO_HEIGHT : VIDEO_WIDTH;
+	g.h = portrait ? VIDEO_WIDTH : VIDEO_HEIGHT;
+	g.stacked = portrait || layout != LAYOUT_DIGITAL;
+	g.col_digits = &small_digits;
+	g.date_scale = COL_DATE_SCALE;
+	g.text_scale = COL_SCALE;
+	if (!portrait) {
+		// The face on the left, the column on the right.
+		g.face_cx = FACE_MARGIN + FACE_R;
+		g.face_cy = g.h / 2;
+		g.col_x = COLUMN_X;
+		g.col_w = COLUMN_W;
+		g.col_cy = g.h / 2;
+	} else if (layout == LAYOUT_DIGITAL) {
+		// Only the column, over the full width.
+		g.col_x = MARGIN;
+		g.col_w = g.w - 2 * MARGIN;
+		g.col_cy = g.h / 2;
+		g.col_digits = &portrait_digits;
+		g.date_scale = DATE_SCALE;
+		g.text_scale = ZONE_SCALE;
+	} else {
+		// The face at the top, the column below it.
+		g.face_cx = g.w / 2;
+		g.face_cy = FACE_MARGIN + FACE_R;
+		g.col_x = MARGIN;
+		g.col_w = g.w - 2 * MARGIN;
+		g.col_cy = (g.face_cy + FACE_R + MARGIN + g.h) / 2;
+	}
 }

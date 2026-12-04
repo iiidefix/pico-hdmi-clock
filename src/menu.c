@@ -30,6 +30,7 @@ typedef struct {
 } field_t;
 
 static const char *const layout_names[LAYOUT_COUNT] = {"digital", "analogue", "both"};
+static const char *const rotation_names[] = {"0 degrees", "90 degrees clockwise", "180 degrees", "270 degrees clockwise"};
 
 static const field_t fields[] = {
 #if !TIME_FROM_GPS
@@ -46,6 +47,7 @@ static const field_t fields[] = {
 #endif
 	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true},
 	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT},
+	{"Rotation", .offset = offsetof(config_t, rotation), .choices = rotation_names, .choice_count = 4},
 };
 
 #if TIME_FROM_GPS

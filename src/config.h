@@ -17,6 +17,7 @@ typedef struct {
 	uint32_t max_sync_age_s;
 	bool blink_led; // flash the board LED at the start of each second
 	uint8_t clock_layout; // a draw_layout_t value: digital, analogue or both
+	uint8_t rotation; // quarter turns clockwise, 0 to 3
 	uint32_t crc;
 } config_t;
 
