@@ -83,7 +83,7 @@ int main(void) {
 
 	stdio_init_all();
 	config_load();
-	draw_set_analogue(config.analogue_clock);
+	draw_set_layout(config.clock_layout < LAYOUT_COUNT ? config.clock_layout : LAYOUT_DIGITAL);
 
 	menu_init(menu_get_utc, menu_set_utc);
 	video_claim_dma();
@@ -158,6 +158,7 @@ int main(void) {
 #else
 			draw_label(fb, status_label(status));
 #endif
+			draw_finish(fb);
 			video_present();
 
 			if (status != shown_status) {

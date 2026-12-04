@@ -24,38 +24,68 @@
 #define GAP 12
 #define TIME_Y 132
 #endif
-#define TIME_W (6 * DIGIT_W + 2 * COLON_W + 7 * GAP)
-#define TIME_X ((VIDEO_WIDTH - TIME_W) / 2)
 
 // The analogue clock face sits on the left. The date, zone and label stack in a
-// column on the right. Each text line in the column has a y position and the
-// largest scale it may use.
+// column on the right, centered on the face's height with BLOCK_GAP between
+// them. In the layout with both clocks, small digits sit at the top of the
+// column. COL_DATE_SCALE and COL_SCALE are the largest text scales.
 #if VIDEO_720P
 #define FACE_R 320
 #define FACE_CX 360
 #define RING 6
 #define COLUMN_X 700
 #define COLUMN_W 540
-#define COL_DATE_Y 170
 #define COL_DATE_SCALE 7
-#define COL_ZONE_Y 300
-#define COL_LABEL_Y 450
 #define COL_SCALE 4
+#define BLOCK_GAP 44
+#define SMALL_DIGIT_W 66
+#define SMALL_DIGIT_H 132
+#define SMALL_THICK 14
+#define SMALL_COLON_W 24
+#define SMALL_GAP 12
 #else
 #define FACE_R 190
 #define FACE_CX 210
 #define RING 4
 #define COLUMN_X 404
 #define COLUMN_W 232
-#define COL_DATE_Y 120
 #define COL_DATE_SCALE 3
-#define COL_ZONE_Y 200
-#define COL_LABEL_Y 300
 #define COL_SCALE 2
+#define BLOCK_GAP 24
+#define SMALL_DIGIT_W 28
+#define SMALL_DIGIT_H 56
+#define SMALL_THICK 6
+#define SMALL_COLON_W 10
+#define SMALL_GAP 5
 #endif
 #define FACE_CY (VIDEO_HEIGHT / 2)
 
-static bool analogue;
+static draw_layout_t layout;
+
+// The blocks of the right column, collected until draw_finish() places them.
+// Scale 0 is the time in small digits.
+#define COLUMN_BLOCKS 4
+static struct {
+	char text[80];
+	int scale;
+} column[COLUMN_BLOCKS];
+static int column_count;
+static int column_digits[6];
+
+static void column_add(const char *text, int scale) {
+	if (column_count < COLUMN_BLOCKS && (text[0] || scale == 0)) {
+		snprintf(column[column_count].text, sizeof column[0].text, "%s", text);
+		column[column_count].scale = scale;
+		column_count++;
+	}
+}
+
+typedef struct {
+	int w, h, thick, colon_w, gap;
+} digit_size_t;
+
+static const digit_size_t big_digits = {DIGIT_W, DIGIT_H, THICK, COLON_W, GAP};
+static const digit_size_t small_digits = {SMALL_DIGIT_W, SMALL_DIGIT_H, SMALL_THICK, SMALL_COLON_W, SMALL_GAP};
 
 // Segments of a digit: a top, b upper right, c lower right, d bottom,
 // e lower left, f upper left, g middle.
@@ -148,45 +178,57 @@ static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
 	draw_line(fb, FACE_CX, FACE_CY, FACE_CX, FACE_CY, RING + 3);
 }
 
-void draw_set_analogue(bool on) {
-	analogue = on;
+void draw_set_layout(draw_layout_t l) {
+	layout = l;
 }
 
-static void draw_digit(uint32_t *fb, int x, int y, int digit) {
-	int half = (DIGIT_H - THICK) / 2;
+static void draw_digit(uint32_t *fb, const digit_size_t *d, int x, int y, int digit) {
+	int half = (d->h - d->thick) / 2;
 	// A negative digit is a dash.
 	uint8_t s = digit < 0 ? SEG_G : digit_segments[digit];
-	if (s & SEG_A) fill_rect(fb, x, y, DIGIT_W, THICK);
-	if (s & SEG_G) fill_rect(fb, x, y + half, DIGIT_W, THICK);
-	if (s & SEG_D) fill_rect(fb, x, y + DIGIT_H - THICK, DIGIT_W, THICK);
-	if (s & SEG_F) fill_rect(fb, x, y, THICK, half + THICK);
-	if (s & SEG_E) fill_rect(fb, x, y + half, THICK, DIGIT_H - half);
-	if (s & SEG_B) fill_rect(fb, x + DIGIT_W - THICK, y, THICK, half + THICK);
-	if (s & SEG_C) fill_rect(fb, x + DIGIT_W - THICK, y + half, THICK, DIGIT_H - half);
+	if (s & SEG_A) fill_rect(fb, x, y, d->w, d->thick);
+	if (s & SEG_G) fill_rect(fb, x, y + half, d->w, d->thick);
+	if (s & SEG_D) fill_rect(fb, x, y + d->h - d->thick, d->w, d->thick);
+	if (s & SEG_F) fill_rect(fb, x, y, d->thick, half + d->thick);
+	if (s & SEG_E) fill_rect(fb, x, y + half, d->thick, d->h - half);
+	if (s & SEG_B) fill_rect(fb, x + d->w - d->thick, y, d->thick, half + d->thick);
+	if (s & SEG_C) fill_rect(fb, x + d->w - d->thick, y + half, d->thick, d->h - half);
 }
 
-static void draw_colon(uint32_t *fb, int x, int y) {
-	int dot = COLON_W / 2;
-	int cx = x + (COLON_W - dot) / 2;
-	fill_rect(fb, cx, y + DIGIT_H / 4 - dot / 2, dot, dot);
-	fill_rect(fb, cx, y + DIGIT_H * 3 / 4 - dot / 2, dot, dot);
+static void draw_colon(uint32_t *fb, const digit_size_t *d, int x, int y) {
+	int dot = d->colon_w / 2;
+	int cx = x + (d->colon_w - dot) / 2;
+	fill_rect(fb, cx, y + d->h / 4 - dot / 2, dot, dot);
+	fill_rect(fb, cx, y + d->h * 3 / 4 - dot / 2, dot, dot);
+}
+
+static int digits_width(const digit_size_t *d) {
+	return 6 * d->w + 2 * d->colon_w + 7 * d->gap;
+}
+
+// Draws HH:MM:SS. A negative digit is a dash.
+static void draw_digits(uint32_t *fb, const digit_size_t *d, int x, int y, const int digits[6]) {
+	for (int i = 0; i < 6; i++) {
+		draw_digit(fb, d, x, y, digits[i]);
+		x += d->w + d->gap;
+		if (i == 1 || i == 3) {
+			draw_colon(fb, d, x, y);
+			x += d->colon_w + d->gap;
+		}
+	}
 }
 
 void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
-	if (analogue) {
-		draw_face(fb, hours, minutes, seconds);
-		return;
-	}
 	// A negative hours value draws dashes: --:--:--
 	int digits[6] = {hours < 0 ? -1 : hours / 10, hours < 0 ? -1 : hours % 10, hours < 0 ? -1 : minutes / 10, hours < 0 ? -1 : minutes % 10, hours < 0 ? -1 : seconds / 10, hours < 0 ? -1 : seconds % 10};
-	int x = TIME_X;
-	for (int i = 0; i < 6; i++) {
-		draw_digit(fb, x, TIME_Y, digits[i]);
-		x += DIGIT_W + GAP;
-		if (i == 1 || i == 3) {
-			draw_colon(fb, x, TIME_Y);
-			x += COLON_W + GAP;
-		}
+	if (layout == LAYOUT_DIGITAL) {
+		draw_digits(fb, &big_digits, (VIDEO_WIDTH - digits_width(&big_digits)) / 2, TIME_Y, digits);
+		return;
+	}
+	draw_face(fb, hours, minutes, seconds);
+	if (layout == LAYOUT_BOTH) {
+		memcpy(column_digits, digits, sizeof column_digits);
+		column_add("", 0);
 	}
 }
 
@@ -309,8 +351,8 @@ static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
 void draw_date(uint32_t *fb, int year, int month, int day) {
 	char text[16];
 	snprintf(text, sizeof text, "%04d-%02d-%02d", year, month, day);
-	if (analogue) {
-		draw_column(fb, COL_DATE_Y, COL_DATE_SCALE, text);
+	if (layout != LAYOUT_DIGITAL) {
+		column_add(text, COL_DATE_SCALE);
 		return;
 	}
 	draw_text(fb, DATE_Y, DATE_SCALE, text);
@@ -331,8 +373,8 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 	for (char *p = text; *p; p++) {
 		*p = (char)toupper((unsigned char)*p);
 	}
-	if (analogue) {
-		draw_column(fb, COL_ZONE_Y, COL_SCALE, text);
+	if (layout != LAYOUT_DIGITAL) {
+		column_add(text, COL_SCALE);
 		return;
 	}
 	// A long zone name gets the smaller size, so it fits on the screen.
@@ -341,12 +383,41 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 }
 
 void draw_label(uint32_t *fb, const char *text) {
-	if (analogue) {
-		draw_column(fb, COL_LABEL_Y, COL_SCALE, text);
+	if (layout != LAYOUT_DIGITAL) {
+		column_add(text, COL_SCALE);
 		return;
 	}
 	// A long label gets a smaller size, so it fits on the screen.
 	int n = (int)strlen(text);
 	int scale = n * (GLYPH_W + 1) * LABEL_SCALE - LABEL_SCALE <= VIDEO_WIDTH ? LABEL_SCALE : LABEL_SCALE * 2 / 3;
 	draw_text(fb, LABEL_Y, scale, text);
+}
+
+// The height of a column block. Text has one line per part between two spaces.
+static int block_height(int i) {
+	if (column[i].scale == 0) {
+		return small_digits.h;
+	}
+	int lines = 1;
+	for (const char *p = column[i].text; (p = strstr(p, "  ")); p += 2) {
+		lines++;
+	}
+	return (lines - 1) * (GLYPH_H + 4) * column[i].scale + GLYPH_H * column[i].scale;
+}
+
+void draw_finish(uint32_t *fb) {
+	int total = 0;
+	for (int i = 0; i < column_count; i++) {
+		total += block_height(i) + (i ? BLOCK_GAP : 0);
+	}
+	int y = FACE_CY - total / 2;
+	for (int i = 0; i < column_count; i++) {
+		if (column[i].scale == 0) {
+			draw_digits(fb, &small_digits, COLUMN_X + (COLUMN_W - digits_width(&small_digits)) / 2, y, column_digits);
+		} else {
+			draw_column(fb, y, column[i].scale, column[i].text);
+		}
+		y += block_height(i) + BLOCK_GAP;
+	}
+	column_count = 0;
 }

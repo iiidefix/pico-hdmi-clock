@@ -16,9 +16,13 @@ The screen shows:
 - the time zone and its offset from UTC, for example `EUROPE/BERLIN  UTC+01:00`,
 - a status label: on the Pico 2 W when the time is not fresh, on the Feather the time source.
 
-The menu switch "Analogue clock" shows a clock face instead of the digits. The date, time zone and status label move to a column on the right:
+The menu entry "Clock layout" picks one of three layouts: `digital`, `analogue` and `both`:
+
+![The digital layout at 720p](screenshot-digital.png)
 
 ![The analogue layout at 720p](screenshot-analogue.png)
+
+![The layout with both clocks at 720p](screenshot-both.png)
 
 The picture is grey on black, in one of two video modes:
 
@@ -157,7 +161,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Re-sync interval | 15 to 86400 seconds. On the Feather: how often a GPS fix re-syncs the clock |
 | Maximum sync age | 75 to 2592000 seconds, at least the re-sync interval + 60 |
 | Blink LED | On: the board LED flashes for 0.1 s at the start of each second. Enter switches it on or off |
-| Analogue clock | On: a clock face with hands on the left, the date, time zone and status on the right. Off: digits. Enter switches it on or off |
+| Clock layout | `digital`: big digits. `analogue`: a clock face with hands on the left, the date, time zone and status on the right. `both`: the analogue layout with small digits above the date. Enter picks the next layout |
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
 | Quit without saving | Drops the changes |

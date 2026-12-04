@@ -1,20 +1,26 @@
 #ifndef DRAW_H
 #define DRAW_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
-// Switches between the digital layout (off) and the analogue clock face (on).
-// In the analogue layout the face sits on the left. The date, zone and label
-// stack on the right.
-void draw_set_analogue(bool on);
+// The screen layouts. In the analogue layout the clock face sits on the left
+// and the date, zone and label stack on the right. The layout with both clocks
+// adds small digits at the top of that column.
+typedef enum {
+	LAYOUT_DIGITAL,
+	LAYOUT_ANALOGUE,
+	LAYOUT_BOTH,
+	LAYOUT_COUNT,
+} draw_layout_t;
+
+void draw_set_layout(draw_layout_t layout);
 
 // Clears the framebuffer to black.
 void draw_clear(uint32_t *fb);
 
 // Draws HH:MM:SS in large seven-segment digits, centered on the screen.
-// Pass a negative `hours` to draw --:--:-- instead. In the analogue layout it
-// draws the clock face; a negative `hours` draws it without hands.
+// Pass a negative `hours` to draw --:--:-- instead. In the other layouts it
+// also or only draws the clock face; a negative `hours` draws it without hands.
 void draw_time(uint32_t *fb, int hours, int minutes, int seconds);
 
 // Draws the date below the time in ISO 8601 format: YYYY-MM-DD.
@@ -28,5 +34,9 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min);
 // Draws a status label below the zone, smaller if it is too wide. It knows the
 // letters of the status texts.
 void draw_label(uint32_t *fb, const char *text);
+
+// Places the right column of the analogue layouts. The draw_ functions above
+// only collect its blocks. Call it after them, before video_present().
+void draw_finish(uint32_t *fb);
 
 #endif

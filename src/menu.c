@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "config.h"
+#include "draw.h"
 #include "hardware/watchdog.h"
 #include "pico/stdlib.h"
 #include "timekeep.h"
@@ -24,7 +25,11 @@ typedef struct {
 	bool no_space; // text: must not contain spaces
 	const char *unit;
 	bool is_switch; // on or off; Enter toggles it
+	const char *const *choices; // one of these, stored as a uint8_t index; Enter picks the next
+	uint8_t choice_count;
 } field_t;
+
+static const char *const layout_names[LAYOUT_COUNT] = {"digital", "analogue", "both"};
 
 static const field_t fields[] = {
 #if !TIME_FROM_GPS
@@ -40,7 +45,7 @@ static const field_t fields[] = {
 	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s"},
 #endif
 	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true},
-	{"Analogue clock", .offset = offsetof(config_t, analogue_clock), .is_switch = true},
+	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT},
 };
 
 #if TIME_FROM_GPS
@@ -109,6 +114,11 @@ static void *value_of(config_t *c, const field_t *f) {
 static void print_value(const field_t *f) {
 	if (f->is_switch) {
 		printf("%s", *(bool *)value_of(&draft, f) ? "on" : "off");
+		return;
+	}
+	if (f->choices) {
+		uint8_t i = *(uint8_t *)value_of(&draft, f);
+		printf("%s", i < f->choice_count ? f->choices[i] : f->choices[0]);
 		return;
 	}
 	if (f->is_number) {
@@ -304,6 +314,9 @@ static void handle_list_key(int key) {
 		} else if (selected < FIELD_COUNT && fields[selected].is_switch) {
 			bool *on = value_of(&draft, &fields[selected]);
 			*on = !*on;
+		} else if (selected < FIELD_COUNT && fields[selected].choices) {
+			uint8_t *i = value_of(&draft, &fields[selected]);
+			*i = (uint8_t)((*i + 1) % fields[selected].choice_count);
 		} else {
 			start_edit();
 		}
