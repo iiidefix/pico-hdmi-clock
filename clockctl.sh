@@ -74,6 +74,8 @@ show_value() {
 		else
 			printf '********'
 		fi
+	elif [ -z "${values[i]}" ] && [ "${types[i]}" = address ] && dhcp_on; then
+		printf '(none yet)'
 	elif [ -z "${values[i]}" ]; then
 		printf '(not set)'
 	elif [ "${types[i]#number:}" != "${types[i]}" ]; then
@@ -108,6 +110,15 @@ render() {
 	printf 'Up/Down: move   Enter: edit or select   q: quit\r\n'
 }
 
+# True while the dhcp setting is on. The address settings are then read only.
+dhcp_on() {
+	local k
+	for ((k = 0; k < count; k++)); do
+		[ "${keys[k]}" = dhcp ] && [ "${values[k]}" = on ] && return 0
+	done
+	return 1
+}
+
 # Picks the next choice of a choice setting.
 next_choice() {
 	local i=$1 list choice first="" take=0
@@ -125,10 +136,20 @@ next_choice() {
 }
 
 edit() {
-	local i=$1 new
+	local i=$1 new k
+	if [ "${types[i]}" = address ] && dhcp_on; then
+		message='Set by DHCP. Switch DHCP off to change it.'
+		return
+	fi
 	case ${types[i]} in
 	switch)
 		if [ "${values[i]}" = on ]; then values[i]=off; else values[i]=on; fi
+		if [ "${keys[i]}" = dhcp ] && [ "${values[i]}" = off ]; then
+			# The addresses in use become the fixed addresses.
+			for ((k = 0; k < count; k++)); do
+				[ "${types[k]}" = address ] && changed[k]=1
+			done
+		fi
 		;;
 	choice:*)
 		next_choice "$i"

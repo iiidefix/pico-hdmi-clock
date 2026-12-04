@@ -2,6 +2,7 @@
 #define NET_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // The time source: Wi-Fi and NTP (net.c) or GPS and RTC (net_gps.c).
@@ -29,5 +30,18 @@ bool net_rescan_due(void);
 void net_poll(void);
 
 bool net_link_up(void);
+
+#if !TIME_FROM_GPS
+// The addresses in use, in the order of net_address_t.
+typedef enum {
+	NET_IP, // with the prefix length, for example 192.168.1.20/24
+	NET_GATEWAY,
+	NET_DNS,
+} net_address_t;
+
+// Writes an address in use as dotted text, the IP address in CIDR form. Writes an empty text while there
+// is none, for example before DHCP has answered.
+void net_address_text(net_address_t which, char *out, size_t size);
+#endif
 
 #endif

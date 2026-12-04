@@ -37,8 +37,9 @@ const char *menu_set_setting(config_t *c, const char *key, const char *value);
 // Writes the settings in menu order, one line each: key, label, type and value,
 // separated by tabs. The type is text, secret, switch, number: with the unit
 // after the colon, or choice: with the choices after the colon, separated by
-// commas. A secret shows as "(set)" or
-// empty. Returns the length.
+// commas, or address: a dotted IP address that is read only while dhcp is on.
+// It then shows the address in use. A secret shows as "(set)" or empty.
+// Returns the length.
 size_t menu_list_settings(const config_t *c, char *out, size_t size);
 
 #endif

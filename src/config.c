@@ -43,6 +43,7 @@ static void load_defaults(void) {
 	strncpy(config.tz_rule, TZ_RULE, sizeof config.tz_rule - 1);
 	config.resync_interval_s = RESYNC_INTERVAL_S;
 	config.max_sync_age_s = MAX_SYNC_AGE_S;
+	config.dhcp = true;
 }
 
 void config_load(void) {
@@ -56,6 +57,10 @@ void config_load(void) {
 		config.tz_rule[sizeof config.tz_rule - 1] = 0;
 		config.config_secret[sizeof config.config_secret - 1] = 0;
 		config.title[sizeof config.title - 1] = 0;
+		config.hostname[sizeof config.hostname - 1] = 0;
+		config.ip[sizeof config.ip - 1] = 0;
+		config.gateway[sizeof config.gateway - 1] = 0;
+		config.dns[sizeof config.dns - 1] = 0;
 	} else {
 		load_defaults();
 	}
@@ -66,6 +71,9 @@ const char *config_check(const config_t *c) {
 		return "The Wi-Fi password needs 8 to 63 characters.";
 	}
 #if !TIME_FROM_GPS
+	if (!c->dhcp && (!c->ip[0] || !c->gateway[0])) {
+		return "Without DHCP the clock needs an IP address and a gateway.";
+	}
 	// Without Wi-Fi the menu hides the maximum sync age.
 	if (c->max_sync_age_s < c->resync_interval_s + 60) {
 		return "The maximum sync age must be at least the re-sync interval + 60 s.";

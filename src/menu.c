@@ -9,6 +9,7 @@
 #include "config.h"
 #include "draw.h"
 #include "hardware/watchdog.h"
+#include "net.h"
 #include "pico/stdlib.h"
 #include "timekeep.h"
 #include "zones.h"
@@ -28,16 +29,77 @@ typedef struct {
 	const char *const *choices; // one of these, stored as a uint8_t index; Enter picks the next
 	uint8_t choice_count;
 	const char *key; // the name in remote configuration
+	const char *(*check)(const char *text); // text: returns an error text or NULL; not called for empty text
+	uint8_t address; // 1 + a net_address_t: DHCP sets it, and it is read only while DHCP is on; 0: none
 } field_t;
 
 static const char *const layout_names[LAYOUT_COUNT] = {"digital", "analogue", "both"};
 static const char *const rotation_names[] = {"0 degrees", "90 degrees clockwise", "180 degrees", "270 degrees clockwise"};
+
+#if !TIME_FROM_GPS
+// Checks a dotted IPv4 address, for example 192.168.1.20.
+static const char *check_ip(const char *text) {
+	for (int part = 0; part < 4; part++) {
+		int digits = 0;
+		int value = 0;
+		while (isdigit((unsigned char)*text) && digits < 3) {
+			value = value * 10 + (*text++ - '0');
+			digits++;
+		}
+		if (digits == 0 || value > 255 || *text != (part < 3 ? '.' : 0)) {
+			return "Use an address like 192.168.1.20.";
+		}
+		text++;
+	}
+	return NULL;
+}
+
+// Checks an IPv4 address with a prefix length (CIDR), for example 192.168.1.20/24.
+static const char *check_cidr(const char *text) {
+	const char *err = "Use an address and a prefix length, like 192.168.1.20/24.";
+	const char *slash = strchr(text, '/');
+	if (!slash || (size_t)(slash - text) >= 16 || !isdigit((unsigned char)slash[1])) {
+		return err;
+	}
+	char *end;
+	unsigned long prefix = strtoul(slash + 1, &end, 10);
+	if (*end || prefix < 1 || prefix > 32) {
+		return err;
+	}
+	char addr[16];
+	memcpy(addr, text, (size_t)(slash - text));
+	addr[slash - text] = 0;
+	return check_ip(addr) ? err : NULL;
+}
+
+// Checks a host name: letters, digits and hyphens, not at the start or end.
+static const char *check_hostname(const char *text) {
+	size_t len = strlen(text);
+	for (size_t i = 0; i < len; i++) {
+		if (!isalnum((unsigned char)text[i]) && text[i] != '-') {
+			return "Use letters, digits and hyphens only.";
+		}
+	}
+	if (text[0] == '-' || text[len - 1] == '-') {
+		return "The name must not start or end with a hyphen.";
+	}
+	return NULL;
+}
+
+#define IP_FIELD(label, member, key_name, which, checker) \
+	{label, .offset = offsetof(config_t, member), .size = sizeof((config_t *)0)->member, .optional = true, .no_space = true, .unit = "", .check = checker, .key = key_name, .address = 1 + (which)}
+#endif
 
 static const field_t fields[] = {
 #if !TIME_FROM_GPS
 	// Only boards with Wi-Fi.
 	{"Wi-Fi SSID", false, offsetof(config_t, ssid), sizeof((config_t *)0)->ssid, 1, 0, true, false, false, "", .key = "ssid"},
 	{"Wi-Fi password", false, offsetof(config_t, password), sizeof((config_t *)0)->password, 8, 0, true, true, false, "", .key = "password"},
+	{"Hostname", .offset = offsetof(config_t, hostname), .size = sizeof((config_t *)0)->hostname, .optional = true, .no_space = true, .unit = "", .check = check_hostname, .key = "hostname"},
+	{"DHCP", .offset = offsetof(config_t, dhcp), .is_switch = true, .key = "dhcp"},
+	IP_FIELD("IP address", ip, "ip", NET_IP, check_cidr),
+	IP_FIELD("Gateway", gateway, "gateway", NET_GATEWAY, check_ip),
+	IP_FIELD("DNS server", dns, "dns", NET_DNS, check_ip),
 	{"NTP server", false, offsetof(config_t, ntp_server), sizeof((config_t *)0)->ntp_server, 1, 0, false, false, true, "", .key = "ntp_server"},
 	{"Config secret", false, offsetof(config_t, config_secret), sizeof((config_t *)0)->config_secret, 8, 0, true, true, false, "", .key = "config_secret"},
 #endif
@@ -57,7 +119,7 @@ static const field_t fields[] = {
 #if TIME_FROM_GPS
 #define FIELD_TZ 0
 #else
-#define FIELD_TZ 4
+#define FIELD_TZ 9
 #endif
 #define ZONE_ROWS 14
 #define FIELD_COUNT (sizeof fields / sizeof fields[0])
@@ -117,6 +179,33 @@ static void *value_of(config_t *c, const field_t *f) {
 	return (char *)c + f->offset;
 }
 
+// True for an address that DHCP sets, while DHCP is on in c. The field then
+// shows the address in use and is read only.
+static bool from_dhcp(const config_t *c, const field_t *f) {
+	return f->address && c->dhcp;
+}
+
+// The text of a field's value, or the address in use for a field from DHCP.
+static const char *text_of(const config_t *c, const field_t *f) {
+#if !TIME_FROM_GPS
+	if (from_dhcp(c, f)) {
+		static char live[sizeof((config_t *)0)->ip];
+		net_address_text(f->address - 1, live, sizeof live);
+		return live;
+	}
+#endif
+	return (const char *)c + f->offset;
+}
+
+// Turning DHCP off starts the fixed addresses from the ones in use.
+static void copy_addresses(config_t *c) {
+	for (size_t i = 0; i < sizeof fields / sizeof fields[0]; i++) {
+		if (from_dhcp(c, &fields[i])) {
+			snprintf((char *)c + fields[i].offset, fields[i].size, "%s", text_of(c, &fields[i]));
+		}
+	}
+}
+
 static void print_value(const field_t *f) {
 	if (f->is_switch) {
 		printf("%s", *(bool *)value_of(&draft, f) ? "on" : "off");
@@ -131,9 +220,9 @@ static void print_value(const field_t *f) {
 		printf("%lu%s", (unsigned long)*(uint32_t *)value_of(&draft, f), f->unit);
 		return;
 	}
-	const char *text = value_of(&draft, f);
+	const char *text = text_of(&draft, f);
 	if (!text[0]) {
-		printf("(not set)");
+		printf(from_dhcp(&draft, f) ? "(none yet)" : "(not set)");
 	} else if (f->secret) {
 		for (size_t i = 0; text[i]; i++) {
 			putchar('*');
@@ -281,6 +370,12 @@ static const char *store_value(config_t *c, const field_t *f, const char *text) 
 	if (f->no_space && strchr(text, ' ')) {
 		return "The text must not contain spaces.";
 	}
+	if (len > 0 && f->check) {
+		const char *err = f->check(text);
+		if (err) {
+			return err;
+		}
+	}
 	memcpy(value_of(c, f), text, len + 1);
 	return NULL;
 }
@@ -332,6 +427,8 @@ size_t menu_list_settings(const config_t *c, char *out, size_t size) {
 			n += snprintf(out + n, size - n, "number:%s\t%lu\n", f->unit, (unsigned long)*(const uint32_t *)v);
 		} else if (f->secret) {
 			n += snprintf(out + n, size - n, "secret\t%s\n", *(const char *)v ? "(set)" : "");
+		} else if (f->address) {
+			n += snprintf(out + n, size - n, "address\t%s\n", text_of(c, f));
 		} else {
 			n += snprintf(out + n, size - n, "text\t%s\n", (const char *)v);
 		}
@@ -386,8 +483,13 @@ static void handle_list_key(int key) {
 			}
 			mode = MODE_ZONE;
 			message = "";
+		} else if (selected < FIELD_COUNT && from_dhcp(&draft, &fields[selected])) {
+			message = "Set by DHCP. Switch DHCP off to change it.";
 		} else if (selected < FIELD_COUNT && fields[selected].is_switch) {
 			bool *on = value_of(&draft, &fields[selected]);
+			if (on == &draft.dhcp && *on) {
+				copy_addresses(&draft);
+			}
 			*on = !*on;
 		} else if (selected < FIELD_COUNT && fields[selected].choices) {
 			uint8_t *i = value_of(&draft, &fields[selected]);

@@ -21,6 +21,11 @@ typedef struct {
 	char config_secret[25]; // empty: the UDP configuration port stays closed
 	char title[33]; // shown above the time; empty: no title
 	bool pixel_shift; // move the picture a few pixels each minute, against burn-in
+	char hostname[33]; // empty: the default name
+	bool dhcp; // false: the fixed addresses below
+	char ip[19]; // IPv4 address and prefix length (CIDR), for example 192.168.1.20/24
+	char gateway[16];
+	char dns[16]; // empty: no DNS server
 	uint32_t crc;
 } config_t;
 

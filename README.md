@@ -157,6 +157,11 @@ If the link stays down for a minute, the Pico switches the video output off for 
 |---|---|
 | Wi-Fi SSID | Network name |
 | Wi-Fi password | 8 to 63 characters |
+| Hostname | The name the clock gives the DHCP server, for example for the router's client list. Letters, digits and hyphens, up to 32 characters. Empty: `PicoW` |
+| DHCP | On: the clock gets its addresses from the network, and the three entries below show the addresses in use, read only. Off: the three entries are fixed addresses. Switching DHCP off copies the addresses in use into them. Enter switches it on or off |
+| IP address | Without DHCP: the clock's IPv4 address and prefix length (CIDR), for example `192.168.1.20/24`. Required |
+| Gateway | Without DHCP: the router. Required |
+| DNS server | Without DHCP: optional. It must be set if the NTP server is a name, not an address |
 | NTP server | Time server |
 | Config secret | 8 to 24 characters. Empty: settings over the network are off. See [Settings over the network](#settings-over-the-network) |
 | Time zone | One of 50 named zones, or a custom POSIX rule |
@@ -171,7 +176,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Save and reboot | Saves the settings and restarts the clock |
 | Quit without saving | Drops the changes |
 
-The Feather has no Wi-Fi, so its menu does not show the Wi-Fi SSID, Wi-Fi password, NTP server, Config secret and Maximum sync age entries.
+The Feather has no Wi-Fi, so its menu does not show the Wi-Fi SSID, Wi-Fi password, Hostname, DHCP, IP address, Gateway, DNS server, NTP server, Config secret and Maximum sync age entries.
 
 The settings survive power cycles and firmware updates.
 

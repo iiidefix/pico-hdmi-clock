@@ -1,11 +1,15 @@
 #include "net.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "config.h"
 #include "log.h"
 #include "lwip/apps/sntp.h"
+#include "lwip/dhcp.h"
+#include "lwip/dns.h"
+#include "lwip/netif.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 
@@ -48,6 +52,28 @@ bool net_init(net_sync_callback_t on_sync) {
 		return false;
 	}
 	cyw43_arch_enable_sta_mode();
+	// enable_sta_mode() set up the interface and started DHCP.
+	struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+	if (config.hostname[0]) {
+		netif_set_hostname(n, config.hostname);
+	}
+	if (!config.dhcp) {
+		// The menu checked the form: address/prefix length.
+		char addr[16];
+		const char *slash = strchr(config.ip, '/');
+		snprintf(addr, sizeof addr, "%.*s", (int)(slash - config.ip), config.ip);
+		int prefix = atoi(slash + 1);
+		ip_addr_t ip, mask, gw, dns;
+		ipaddr_aton(addr, &ip);
+		ip4_addr_set_u32(ip_2_ip4(&mask), lwip_htonl(prefix ? 0xffffffffu << (32 - prefix) : 0));
+		ipaddr_aton(config.gateway, &gw);
+		dhcp_stop(n);
+		netif_set_addr(n, ip_2_ip4(&ip), ip_2_ip4(&mask), ip_2_ip4(&gw));
+		if (config.dns[0] && ipaddr_aton(config.dns, &dns)) {
+			dns_setserver(0, &dns);
+		}
+		LOG("net: static address %s\n", config.ip);
+	}
 	sntp_setoperatingmode(SNTP_OPMODE_POLL);
 	sntp_setservername(0, config.ntp_server);
 	next_rescan = make_timeout_time_ms(FIRST_RESCAN_MS);
@@ -130,4 +156,18 @@ void net_poll(void) {
 
 bool net_link_up(void) {
 	return link_up;
+}
+
+void net_address_text(net_address_t which, char *out, size_t size) {
+	const struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+	const ip4_addr_t *addr = which == NET_IP ? netif_ip4_addr(n) : which == NET_GATEWAY ? netif_ip4_gw(n) : ip_2_ip4(dns_getserver(0));
+	if (ip4_addr_isany(addr) || !ip4addr_ntoa_r(addr, out, (int)size)) {
+		out[0] = 0;
+		return;
+	}
+	if (which == NET_IP) {
+		size_t len = strlen(out);
+		int prefix = __builtin_popcount(lwip_ntohl(ip4_addr_get_u32(netif_ip4_netmask(n))));
+		snprintf(out + len, size - len, "/%d", prefix);
+	}
 }
