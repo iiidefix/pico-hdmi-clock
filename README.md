@@ -114,6 +114,12 @@ make BUILD=build/feather CMAKE_FLAGS="-DPICO_BOARD=adafruit_feather_rp2350"
 
 The firmware is `build/feather/pico_hdmi_clock.uf2`.
 
+The Feather uses 720p by default. For another video mode, add `VIDEO_MODE` and use its own build folder:
+
+```sh
+make BUILD=build/feather_640x480 CMAKE_FLAGS="-DPICO_BOARD=adafruit_feather_rp2350 -DVIDEO_MODE=640x480"
+```
+
 ### Build-time defaults
 
 All settings can be changed later in the settings menu. To set other defaults, pass them to the build:
