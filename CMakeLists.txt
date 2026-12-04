@@ -16,6 +16,7 @@ add_executable(pico_hdmi_clock
 	src/main.c
 	src/menu.c
 	src/timekeep.c
+	src/video.c
 	src/zones.c
 )
 
@@ -61,10 +62,10 @@ if(VIDEO_MODE STREQUAL "1280x720")
 	target_sources(pico_hdmi_clock PRIVATE src/video_720p.c)
 	target_compile_definitions(pico_hdmi_clock PRIVATE VIDEO_720P=1)
 elseif(VIDEO_MODE STREQUAL "800x480")
-	target_sources(pico_hdmi_clock PRIVATE src/video.c)
+	target_sources(pico_hdmi_clock PRIVATE src/video_dvi.c)
 	target_compile_definitions(pico_hdmi_clock PRIVATE VIDEO_800X480=1)
 elseif(VIDEO_MODE STREQUAL "640x480")
-	target_sources(pico_hdmi_clock PRIVATE src/video.c)
+	target_sources(pico_hdmi_clock PRIVATE src/video_dvi.c)
 else()
 	message(FATAL_ERROR "VIDEO_MODE must be 640x480, 800x480 or 1280x720")
 endif()

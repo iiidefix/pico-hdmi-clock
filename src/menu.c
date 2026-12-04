@@ -93,35 +93,30 @@ static const char *check_hostname(const char *text) {
 static const field_t fields[] = {
 #if !TIME_FROM_GPS
 	// Only boards with Wi-Fi.
-	{"Wi-Fi SSID", false, offsetof(config_t, ssid), sizeof((config_t *)0)->ssid, 1, 0, true, false, false, "", .key = "ssid"},
-	{"Wi-Fi password", false, offsetof(config_t, password), sizeof((config_t *)0)->password, 8, 0, true, true, false, "", .key = "password"},
+	{"Wi-Fi SSID", .offset = offsetof(config_t, ssid), .size = sizeof((config_t *)0)->ssid, .min = 1, .optional = true, .unit = "", .key = "ssid"},
+	{"Wi-Fi password", .offset = offsetof(config_t, password), .size = sizeof((config_t *)0)->password, .min = 8, .optional = true, .secret = true, .unit = "", .key = "password"},
 	{"Hostname", .offset = offsetof(config_t, hostname), .size = sizeof((config_t *)0)->hostname, .optional = true, .no_space = true, .unit = "", .check = check_hostname, .key = "hostname"},
 	{"DHCP", .offset = offsetof(config_t, dhcp), .is_switch = true, .key = "dhcp"},
 	IP_FIELD("IP address", ip, "ip", NET_IP, check_cidr),
 	IP_FIELD("Gateway", gateway, "gateway", NET_GATEWAY, check_ip),
 	IP_FIELD("DNS server", dns, "dns", NET_DNS, check_ip),
-	{"NTP server", false, offsetof(config_t, ntp_server), sizeof((config_t *)0)->ntp_server, 1, 0, false, false, true, "", .key = "ntp_server"},
-	{"Config secret", false, offsetof(config_t, config_secret), sizeof((config_t *)0)->config_secret, 8, 0, true, true, false, "", .key = "config_secret"},
+	{"NTP server", .offset = offsetof(config_t, ntp_server), .size = sizeof((config_t *)0)->ntp_server, .min = 1, .no_space = true, .unit = "", .key = "ntp_server"},
+	{"Config secret", .offset = offsetof(config_t, config_secret), .size = sizeof((config_t *)0)->config_secret, .min = 8, .optional = true, .secret = true, .unit = "", .key = "config_secret"},
 #endif
-	{"Time zone", false, offsetof(config_t, tz_rule), sizeof((config_t *)0)->tz_rule, 1, 0, false, false, true, "", .key = "tz"},
-	{"Re-sync interval", true, offsetof(config_t, resync_interval_s), 0, 15, 86400, false, false, false, " s", .key = "resync_interval"},
+	{"Time zone", .offset = offsetof(config_t, tz_rule), .size = sizeof((config_t *)0)->tz_rule, .min = 1, .no_space = true, .unit = "", .key = "tz"},
+	{"Re-sync interval", .is_number = true, .offset = offsetof(config_t, resync_interval_s), .min = 15, .max = 86400, .unit = " s", .key = "resync_interval"},
 #if !TIME_FROM_GPS
 	// Only the Wi-Fi status label uses it.
-	{"Maximum sync age", true, offsetof(config_t, max_sync_age_s), 0, 75, 2592000, false, false, false, " s", .key = "max_sync_age"},
+	{"Maximum sync age", .is_number = true, .offset = offsetof(config_t, max_sync_age_s), .min = 75, .max = 2592000, .unit = " s", .key = "max_sync_age"},
 #endif
 	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true, .key = "blink_led"},
 	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT, .key = "layout"},
 	{"Rotation", .offset = offsetof(config_t, rotation), .choices = rotation_names, .choice_count = 4, .key = "rotation"},
 	{"Pixel shift", .offset = offsetof(config_t, pixel_shift), .is_switch = true, .key = "pixel_shift"},
 	{"Display detect", .offset = offsetof(config_t, hpd), .is_switch = true, .key = "hpd"},
-	{"Title", false, offsetof(config_t, title), sizeof((config_t *)0)->title, 1, 0, true, false, false, "", .key = "title"},
+	{"Title", .offset = offsetof(config_t, title), .size = sizeof((config_t *)0)->title, .min = 1, .optional = true, .unit = "", .key = "title"},
 };
 
-#if TIME_FROM_GPS
-#define FIELD_TZ 0
-#else
-#define FIELD_TZ 9
-#endif
 #define ZONE_ROWS 14
 #define FIELD_COUNT (sizeof fields / sizeof fields[0])
 #define ITEM_SET_TIME FIELD_COUNT
@@ -174,6 +169,11 @@ static bool current_time_text(char *out, size_t size) {
 	timekeep_local(utc_s, zone_rule(config.tz_rule), &t);
 	snprintf(out, size, "%04d-%02d-%02d %02d:%02d:%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
 	return true;
+}
+
+// True if the menu item is the time zone, which has its own picker.
+static bool is_zone_item(size_t item) {
+	return item < FIELD_COUNT && fields[item].offset == offsetof(config_t, tz_rule);
 }
 
 static void *value_of(config_t *c, const field_t *f) {
@@ -314,7 +314,7 @@ static void start_edit(void) {
 		return;
 	}
 	const field_t *f = &fields[selected];
-	if (selected == FIELD_TZ) {
+	if (is_zone_item(selected)) {
 		// A custom rule starts from the rule of the current zone.
 		const char *rule = zone_rule(draft.tz_rule);
 		edit_len = strlen(rule);
@@ -482,7 +482,7 @@ static void handle_list_key(int key) {
 			close_menu("Menu closed. Nothing saved.");
 			return;
 		}
-		if (selected == FIELD_TZ) {
+		if (is_zone_item(selected)) {
 			zone_row = 0;
 			for (size_t i = 0; i < zone_count; i++) {
 				if (strcmp(zones[i].name, draft.tz_rule) == 0) {
