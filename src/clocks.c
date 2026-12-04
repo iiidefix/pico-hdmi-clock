@@ -33,6 +33,11 @@ static const pll_setting_t settings[] = {
 	{2, 1494000000, 4, 1}, // 74.7 MHz: channels 1, 7-9
 	{1, 1116000000, 3, 1}, // 74.4 MHz: channels 5-7, 12, 13
 	{2, 1110000000, 3, 1}, // 74.0 MHz: channels 2-4, 10-13
+#elif VIDEO_800X480
+	// clk_sys and HSTX run at the PLL clock. CVT asks for 29.5 MHz.
+	{1, 1476000000, 5, 2}, // 29.52 MHz: channels 5, 6, 11, 12
+	{2, 1482000000, 5, 2}, // 29.64 MHz: channels 1, 2, 7, 8, 13
+	{1, 1176000000, 4, 2}, // 29.40 MHz: channels 3, 4, 9, 10
 #else
 	// clk_sys and HSTX run at the PLL clock.
 	{1, 1512000000, 6, 2}, // 25.2 MHz: channels 5, 10

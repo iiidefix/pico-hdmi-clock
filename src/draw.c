@@ -16,6 +16,13 @@
 #define COLON_W 44
 #define GAP 20
 #define TIME_Y 90
+#elif VIDEO_800X480
+#define DIGIT_W 80
+#define DIGIT_H 160
+#define THICK 15
+#define COLON_W 30
+#define GAP 15
+#define TIME_Y 70
 #else
 #define DIGIT_W 64
 #define DIGIT_H 128
@@ -40,6 +47,15 @@
 #define COL_DATE_SCALE 7
 #define COL_SCALE 4
 #define BLOCK_GAP 44
+#elif VIDEO_800X480
+#define FACE_R 200
+#define FACE_MARGIN 30
+#define RING 4
+#define COLUMN_X 450
+#define COLUMN_W 340
+#define COL_DATE_SCALE 5
+#define COL_SCALE 3
+#define BLOCK_GAP 28
 #else
 #define FACE_R 190
 #define FACE_MARGIN 20
@@ -78,6 +94,9 @@ static const digit_size_t big_digits = {DIGIT_W, DIGIT_H, THICK, COLON_W, GAP};
 #if VIDEO_720P
 static const digit_size_t small_digits = {66, 132, 14, 24, 12};
 static const digit_size_t portrait_digits = {84, 168, 16, 30, 14};
+#elif VIDEO_800X480
+static const digit_size_t small_digits = {40, 80, 8, 14, 7};
+static const digit_size_t portrait_digits = {56, 112, 10, 20, 9};
 #else
 static const digit_size_t small_digits = {28, 56, 6, 10, 5};
 static const digit_size_t portrait_digits = {56, 112, 10, 20, 9};
@@ -267,6 +286,13 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 #define ZONE_Y (DATE_Y + 100)
 #define LABEL_SCALE 6
 #define LABEL_Y 560
+#elif VIDEO_800X480
+#define DATE_SCALE 8
+#define ZONE_SCALE 4
+#define ZONE_SMALL_SCALE 3
+#define ZONE_Y (DATE_Y + 76)
+#define LABEL_SCALE 5
+#define LABEL_Y 420
 #else
 #define DATE_SCALE 6
 #define ZONE_SCALE 3

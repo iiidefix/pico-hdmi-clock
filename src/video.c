@@ -1,4 +1,4 @@
-// 640x480 at 60 Hz, 1 bit per pixel, on the HSTX port (GP12 to GP19).
+// 640x480 or 800x480 at 60 Hz, 1 bit per pixel, on the HSTX port (GP12 to GP19).
 // Based on the pico-examples hstx/dvi_out_hstx_encoder program.
 
 #include "video.h"
@@ -12,13 +12,29 @@
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 
-// Timing for 640x480 at 60 Hz. The pixel clock is 25.2 MHz (126 MHz / 5).
+#if VIDEO_800X480
+// CVT timing for 800x480 at 60 Hz, as hdmi_group=2, hdmi_mode=87 and
+// hdmi_cvt=800 480 60 6 0 0 0 on a Raspberry Pi: a 29.5 MHz pixel clock
+// (clk_sys / 5), 992 x 500 in total. Aspect 6 is 15:9, so the vsync is 7 lines
+// long. Hsync is active low, vsync active high.
+#define H_FRONT_PORCH 24
+#define H_SYNC_WIDTH 72
+#define H_BACK_PORCH 96
+#define V_FRONT_PORCH 3
+#define V_SYNC_WIDTH 7
+#define V_BACK_PORCH 10
+#define VSYNC_ACTIVE_HIGH 1
+#else
+// Timing for 640x480 at 60 Hz. The pixel clock is 25.2 MHz (clk_sys / 5). Both
+// sync signals are active low.
 #define H_FRONT_PORCH 16
 #define H_SYNC_WIDTH 96
 #define H_BACK_PORCH 48
 #define V_FRONT_PORCH 10
 #define V_SYNC_WIDTH 2
 #define V_BACK_PORCH 33
+#define VSYNC_ACTIVE_HIGH 0
+#endif
 #define V_TOTAL_LINES (V_FRONT_PORCH + V_SYNC_WIDTH + V_BACK_PORCH + VIDEO_HEIGHT)
 
 #define CMD_RAW (0x0u << 12)
@@ -26,7 +42,7 @@
 #define CMD_TMDS (0x2u << 12)
 #define CMD_NOP (0xfu << 12)
 
-// TMDS control symbols for the sync bits. Both sync signals are active low.
+// TMDS control symbols for the sync bits: CTRL_<vsync level><hsync level>.
 #define TMDS_CTRL_00 0x354u
 #define TMDS_CTRL_01 0x0abu
 #define TMDS_CTRL_10 0x154u
@@ -36,28 +52,40 @@
 #define SYNC_V0_H1 SYNC(TMDS_CTRL_01)
 #define SYNC_V1_H0 SYNC(TMDS_CTRL_10)
 #define SYNC_V1_H1 SYNC(TMDS_CTRL_11)
+// The symbols with vsync off and on. Hsync is active low in both modes.
+#if VSYNC_ACTIVE_HIGH
+#define SYNC_VOFF_H1 SYNC_V0_H1
+#define SYNC_VOFF_H0 SYNC_V0_H0
+#define SYNC_VON_H1 SYNC_V1_H1
+#define SYNC_VON_H0 SYNC_V1_H0
+#else
+#define SYNC_VOFF_H1 SYNC_V1_H1
+#define SYNC_VOFF_H0 SYNC_V1_H0
+#define SYNC_VON_H1 SYNC_V0_H1
+#define SYNC_VON_H0 SYNC_V0_H0
+#endif
 
 #define DMA_PING 0
 #define DMA_PONG 1
 
 static uint32_t vblank_line_vsync_off[] = {
-	CMD_RAW_REPEAT | H_FRONT_PORCH, SYNC_V1_H1,
-	CMD_RAW_REPEAT | H_SYNC_WIDTH, SYNC_V1_H0,
-	CMD_RAW_REPEAT | (H_BACK_PORCH + VIDEO_WIDTH), SYNC_V1_H1,
+	CMD_RAW_REPEAT | H_FRONT_PORCH, SYNC_VOFF_H1,
+	CMD_RAW_REPEAT | H_SYNC_WIDTH, SYNC_VOFF_H0,
+	CMD_RAW_REPEAT | (H_BACK_PORCH + VIDEO_WIDTH), SYNC_VOFF_H1,
 };
 
 static uint32_t vblank_line_vsync_on[] = {
-	CMD_RAW_REPEAT | H_FRONT_PORCH, SYNC_V0_H1,
-	CMD_RAW_REPEAT | H_SYNC_WIDTH, SYNC_V0_H0,
-	CMD_RAW_REPEAT | (H_BACK_PORCH + VIDEO_WIDTH), SYNC_V0_H1,
+	CMD_RAW_REPEAT | H_FRONT_PORCH, SYNC_VON_H1,
+	CMD_RAW_REPEAT | H_SYNC_WIDTH, SYNC_VON_H0,
+	CMD_RAW_REPEAT | (H_BACK_PORCH + VIDEO_WIDTH), SYNC_VON_H1,
 };
 
 static uint32_t vactive_line[] = {
-	CMD_RAW_REPEAT | H_FRONT_PORCH, SYNC_V1_H1,
+	CMD_RAW_REPEAT | H_FRONT_PORCH, SYNC_VOFF_H1,
 	CMD_NOP,
-	CMD_RAW_REPEAT | H_SYNC_WIDTH, SYNC_V1_H0,
+	CMD_RAW_REPEAT | H_SYNC_WIDTH, SYNC_VOFF_H0,
 	CMD_NOP,
-	CMD_RAW_REPEAT | H_BACK_PORCH, SYNC_V1_H1,
+	CMD_RAW_REPEAT | H_BACK_PORCH, SYNC_VOFF_H1,
 	CMD_TMDS | VIDEO_WIDTH,
 };
 

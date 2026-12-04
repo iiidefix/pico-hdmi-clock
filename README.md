@@ -24,11 +24,12 @@ The menu entry "Clock layout" picks one of three layouts: `digital`, `analogue` 
 
 ![The layout with both clocks at 720p](screenshot-both.png)
 
-The picture is grey on black, in one of two video modes:
+The picture is grey on black, in one of three video modes:
 
 | Mode | Default on | Works with |
 |---|---|---|
 | 640×480 at 60 Hz, DVI | Pico 2 W | Most monitors |
+| 800×480 at 60 Hz, CVT (as `hdmi_group=2`, `hdmi_mode=87`, `hdmi_cvt=800 480 60 6 0 0 0`) | – | Small HDMI displays with 800×480 pixels |
 | 1280×720 at 50 Hz, HDMI | Feather | Monitors and the Blackmagic ATEM Mini Pro |
 
 ## Hardware
@@ -116,22 +117,22 @@ These options pick the board and the video mode. They take effect only at build 
 | Variable | Default | Meaning |
 |---|---|---|
 | `PICO_BOARD` | `pico2_w` | `pico2_w` or `adafruit_feather_rp2350` |
-| `VIDEO_720P` | `OFF` on the Pico 2 W, `ON` on the Feather | `ON`: 1280×720 at 50 Hz HDMI. `OFF`: 640×480 at 60 Hz DVI |
+| `VIDEO_MODE` | `640x480` on the Pico 2 W, `1280x720` on the Feather | `640x480`, `800x480` or `1280x720` |
 | `GPS_NMEA_DELAY_MS` | `0` | Feather: delay from the start of the second to the GPS time message |
 
 At 720p the RP2350 runs at about 185 MHz and 1.30 V.
 
 The video clocks radiate harmonics that can jam the Wi-Fi channel. At startup, before the video starts, the Pico 2 W scans for the saved network and picks a pixel clock with no harmonic in its channel:
 
-| Wi-Fi channel | 720p pixel clock | 480p pixel clock |
-|---|---|---|
-| 1 | 74.7 MHz | 25.0 MHz |
-| 2 | 74.0 MHz | 24.8 MHz |
-| 3, 4, 5 | 74.1 MHz | 25.37 / 25.4 / 25.2 MHz |
-| 6 | 74.4 MHz | 25.0 MHz |
-| 7, 8, 9 | 74.7 MHz | 24.8 / 25.37 / 25.4 MHz |
-| 10 to 13 | 74.1 MHz | 25.2 / 25.0 / 24.8 / 25.37 MHz |
-| Network not found | 74.1 MHz | 25.2 MHz |
+| Wi-Fi channel | 1280×720 | 640×480 | 800×480 |
+|---|---|---|---|
+| 1 | 74.7 MHz | 25.0 MHz | 29.64 MHz |
+| 2 | 74.0 MHz | 24.8 MHz | 29.64 MHz |
+| 3, 4, 5 | 74.1 MHz | 25.37 / 25.4 / 25.2 MHz | 29.4 / 29.4 / 29.52 MHz |
+| 6 | 74.4 MHz | 25.0 MHz | 29.52 MHz |
+| 7, 8, 9 | 74.7 MHz | 24.8 / 25.37 / 25.4 MHz | 29.64 / 29.64 / 29.4 MHz |
+| 10 to 13 | 74.1 MHz | 25.2 / 25.0 / 24.8 / 25.37 MHz | 29.4 / 29.52 / 29.52 / 29.64 MHz |
+| Network not found | 74.1 MHz | 25.2 MHz | 29.52 MHz |
 
 If the link stays down for a minute, the Pico switches the video output off for a few seconds, scans again and changes the clock if the network moved. It repeats this every 10 minutes while the link is down. The Feather has no Wi-Fi and always uses the first clock.
 

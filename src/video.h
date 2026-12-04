@@ -7,6 +7,9 @@
 #if VIDEO_720P
 #define VIDEO_WIDTH 1280
 #define VIDEO_HEIGHT 720
+#elif VIDEO_800X480
+#define VIDEO_WIDTH 800
+#define VIDEO_HEIGHT 480
 #else
 #define VIDEO_WIDTH 640
 #define VIDEO_HEIGHT 480

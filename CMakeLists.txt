@@ -48,27 +48,35 @@ target_link_libraries(pico_hdmi_clock PRIVATE
 	pico_stdlib
 )
 
-# Video: 640x480 DVI, or 720p50 HDMI for the ATEM. The Feather uses 720p50 by default.
+# Video: 640x480 DVI, 800x480 for small HDMI displays, or 720p50 HDMI for the
+# ATEM. The Feather uses 720p50 by default.
 if(PICO_BOARD STREQUAL "pico2_w")
-	set(VIDEO_720P_DEFAULT OFF)
+	set(VIDEO_MODE_DEFAULT 640x480)
 else()
-	set(VIDEO_720P_DEFAULT ON)
+	set(VIDEO_MODE_DEFAULT 1280x720)
 endif()
-option(VIDEO_720P "Output 720p50 HDMI instead of 640x480 DVI" ${VIDEO_720P_DEFAULT})
-if(VIDEO_720P)
+set(VIDEO_MODE ${VIDEO_MODE_DEFAULT} CACHE STRING "Video mode: 640x480, 800x480 or 1280x720")
+set_property(CACHE VIDEO_MODE PROPERTY STRINGS 640x480 800x480 1280x720)
+if(VIDEO_MODE STREQUAL "1280x720")
 	target_sources(pico_hdmi_clock PRIVATE src/video_720p.c)
 	target_compile_definitions(pico_hdmi_clock PRIVATE VIDEO_720P=1)
-else()
+elseif(VIDEO_MODE STREQUAL "800x480")
 	target_sources(pico_hdmi_clock PRIVATE src/video.c)
+	target_compile_definitions(pico_hdmi_clock PRIVATE VIDEO_800X480=1)
+elseif(VIDEO_MODE STREQUAL "640x480")
+	target_sources(pico_hdmi_clock PRIVATE src/video.c)
+else()
+	message(FATAL_ERROR "VIDEO_MODE must be 640x480, 800x480 or 1280x720")
 endif()
 
 if(PICO_BOARD STREQUAL "pico2_w")
 	# Time from NTP over Wi-Fi.
 	target_sources(pico_hdmi_clock PRIVATE src/net.c)
 	target_link_libraries(pico_hdmi_clock PRIVATE pico_cyw43_arch_lwip_poll pico_lwip_sntp)
-	if(VIDEO_720P)
-		# The Wi-Fi chip bus clock: 185 MHz / 3 = 62 MHz PIO clock. The default
-		# divider 2 gives 93 MHz, which is too fast.
+	if(NOT VIDEO_MODE STREQUAL "640x480")
+		# The Wi-Fi chip bus clock: at 720p 185 MHz / 3 = 62 MHz PIO clock. The
+		# default divider 2 gives 93 MHz, which is too fast. At 800x480 the
+		# divider 2 would give 74 MHz; 3 gives 49 MHz.
 		target_compile_definitions(pico_hdmi_clock PRIVATE CYW43_PIO_CLOCK_DIV_INT=3)
 	endif()
 else()
