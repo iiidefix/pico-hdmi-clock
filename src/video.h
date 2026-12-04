@@ -1,6 +1,7 @@
 #ifndef VIDEO_H
 #define VIDEO_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #if VIDEO_720P
@@ -13,6 +14,10 @@
 // 1 bit per pixel, 32 pixels per word. Bit 0 of a word is the leftmost pixel.
 #define VIDEO_WORDS_PER_LINE (VIDEO_WIDTH / 32)
 
+// Claims the video's DMA channels, so the Wi-Fi driver picks others. Call it
+// before net_init().
+void video_claim_dma(void);
+
 // Starts the video output. Call it on the core that must serve the video
 // interrupt. It does not return.
 void video_run(void);
@@ -22,5 +27,9 @@ uint32_t *video_back_buffer(void);
 
 // Shows the back buffer from the next frame on. Returns after the swap.
 void video_present(void);
+
+// Connects the HSTX output to the pins (on) or leaves the pins floating (off).
+// The video keeps running inside the chip either way.
+void video_set_output(bool on);
 
 #endif

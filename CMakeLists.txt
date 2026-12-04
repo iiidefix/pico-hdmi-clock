@@ -10,6 +10,7 @@ project(pico_hdmi_clock C CXX ASM)
 pico_sdk_init()
 
 add_executable(pico_hdmi_clock
+	src/clocks.c
 	src/config.c
 	src/draw.c
 	src/main.c

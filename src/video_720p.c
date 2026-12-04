@@ -267,8 +267,6 @@ static void hstx_init(void) {
 
 static void dma_init(void) {
 	for (int ch = DMA_PING; ch <= DMA_PONG; ch++) {
-		// Claim the channels, so the Wi-Fi driver picks others.
-		dma_channel_claim(ch);
 		dma_channel_config c = dma_channel_get_default_config(ch);
 		channel_config_set_chain_to(&c, ch == DMA_PING ? DMA_PONG : DMA_PING);
 		channel_config_set_dreq(&c, DREQ_HSTX);
@@ -294,6 +292,17 @@ void video_run(void) {
 
 uint32_t *video_back_buffer(void) {
 	return back;
+}
+
+void video_set_output(bool on) {
+	for (int pin = 12; pin <= 19; pin++) {
+		gpio_set_function(pin, on ? 0 : GPIO_FUNC_NULL); // Function 0 is HSTX.
+	}
+}
+
+void video_claim_dma(void) {
+	dma_channel_claim(DMA_PING);
+	dma_channel_claim(DMA_PONG);
 }
 
 void video_present(void) {

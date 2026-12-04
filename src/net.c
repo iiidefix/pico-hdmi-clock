@@ -1,6 +1,7 @@
 #include "net.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "config.h"
 #include "log.h"
@@ -9,11 +10,17 @@
 #include "pico/stdlib.h"
 
 #define RETRY_US (15 * 1000000ll)
+#define SCAN_TIMEOUT_MS 10000
+#define FIRST_RESCAN_MS (60 * 1000)
+#define NEXT_RESCAN_MS (10 * 60 * 1000)
 
 static net_sync_callback_t sync_callback;
 static bool link_up;
 static bool sntp_ready;
 static absolute_time_t last_attempt;
+static absolute_time_t next_rescan;
+static int found_channel;
+static int16_t found_rssi;
 
 static void join(void) {
 	last_attempt = get_absolute_time();
@@ -43,7 +50,57 @@ bool net_init(net_sync_callback_t on_sync) {
 	cyw43_arch_enable_sta_mode();
 	sntp_setoperatingmode(SNTP_OPMODE_POLL);
 	sntp_setservername(0, config.ntp_server);
+	next_rescan = make_timeout_time_ms(FIRST_RESCAN_MS);
+	return true;
+}
+
+// Keeps the strongest access point with the saved SSID.
+static int on_scan_result(void *env, const cyw43_ev_scan_result_t *r) {
+	(void)env;
+	if (r->ssid_len == strlen(config.ssid) && memcmp(r->ssid, config.ssid, r->ssid_len) == 0 && (!found_channel || r->rssi > found_rssi)) {
+		found_channel = r->channel;
+		found_rssi = r->rssi;
+	}
+	return 0;
+}
+
+static int scan(void) {
+	found_channel = 0;
+	if (!config.ssid[0]) {
+		return 0;
+	}
+	// A join in progress blocks the scan.
+	cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+	cyw43_wifi_scan_options_t opts = {0};
+	int err = cyw43_wifi_scan(&cyw43_state, &opts, NULL, on_scan_result);
+	if (err != 0) {
+		LOG("wifi: scan failed (error %d)\n", err);
+		return 0;
+	}
+	absolute_time_t end = make_timeout_time_ms(SCAN_TIMEOUT_MS);
+	while (cyw43_wifi_scan_active(&cyw43_state) && !time_reached(end)) {
+		cyw43_arch_poll();
+		sleep_ms(1);
+	}
+	if (found_channel) {
+		LOG("wifi: %s on channel %d (%d dBm)\n", config.ssid, found_channel, found_rssi);
+	} else {
+		LOG("wifi: %s not found\n", config.ssid);
+	}
+	return found_channel;
+}
+
+int net_find_channel(void) {
+	int channel = scan();
 	join();
+	return channel;
+}
+
+bool net_rescan_due(void) {
+	if (link_up || !time_reached(next_rescan)) {
+		return false;
+	}
+	next_rescan = make_timeout_time_ms(NEXT_RESCAN_MS);
 	return true;
 }
 
@@ -54,6 +111,9 @@ void net_poll(void) {
 	if (up != link_up) {
 		link_up = up;
 		LOG("wifi: link %s\n", up ? "up" : "down");
+		if (!up) {
+			next_rescan = make_timeout_time_ms(FIRST_RESCAN_MS);
+		}
 		if (up) {
 			// A fresh start syncs at once instead of waiting for a retry timer.
 			if (sntp_ready) {

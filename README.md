@@ -115,7 +115,21 @@ These options pick the board and the video mode. They take effect only at build 
 | `VIDEO_720P` | `OFF` on the Pico 2 W, `ON` on the Feather | `ON`: 1280×720 at 50 Hz HDMI. `OFF`: 640×480 at 60 Hz DVI |
 | `GPS_NMEA_DELAY_MS` | `0` | Feather: delay from the start of the second to the GPS time message |
 
-At 720p the RP2350 runs at 185 MHz and 1.30 V. The pixel clock is 74.1 MHz, which keeps its harmonics out of Wi-Fi channels 1 and 11. Wi-Fi channels 6 to 10 may still get interference.
+At 720p the RP2350 runs at about 185 MHz and 1.30 V.
+
+The video clocks radiate harmonics that can jam the Wi-Fi channel. At startup, before the video starts, the Pico 2 W scans for the saved network and picks a pixel clock with no harmonic in its channel:
+
+| Wi-Fi channel | 720p pixel clock | 480p pixel clock |
+|---|---|---|
+| 1 | 74.7 MHz | 25.0 MHz |
+| 2 | 74.0 MHz | 24.8 MHz |
+| 3, 4, 5 | 74.1 MHz | 25.37 / 25.4 / 25.2 MHz |
+| 6 | 74.4 MHz | 25.0 MHz |
+| 7, 8, 9 | 74.7 MHz | 24.8 / 25.37 / 25.4 MHz |
+| 10 to 13 | 74.1 MHz | 25.2 / 25.0 / 24.8 / 25.37 MHz |
+| Network not found | 74.1 MHz | 25.2 MHz |
+
+If the link stays down for a minute, the Pico switches the video output off for a few seconds, scans again and changes the clock if the network moved. It repeats this every 10 minutes while the link is down. The Feather has no Wi-Fi and always uses the first clock.
 
 ## Flash
 

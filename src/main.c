@@ -1,15 +1,13 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "hardware/clocks.h"
-#include "hardware/pll.h"
-#include "hardware/vreg.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 #ifdef CYW43_WL_GPIO_LED_PIN
 #include "pico/cyw43_arch.h"
 #endif
 
+#include "clocks.h"
 #include "config.h"
 #include "draw.h"
 #include "log.h"
@@ -81,41 +79,26 @@ static const char *status_label(timekeep_status_t status) {
 #endif
 
 int main(void) {
-#if VIDEO_720P
-	// HSTX runs straight from the PLL at 370.5 MHz (12 MHz / 2 * 247 / 4) for the
-	// 74.1 MHz pixel clock, and needs 1.30 V. 74.1 MHz keeps the 33rd harmonic at
-	// 2445 MHz, out of Wi-Fi channels 1 and 11; 74.4 MHz jammed channel 11. The CPU
-	// and flash run at half the PLL clock. With everything at 372 MHz the Feather
-	// does not start and the Pico 2 W froze after about 80 s.
-	vreg_set_voltage(VREG_VOLTAGE_1_30);
-	sleep_ms(10);
-	clock_configure_undivided(clk_sys, CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX, CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB, USB_CLK_HZ);
-	pll_init(pll_sys, 2, 1482000000, 4, 1);
-	clock_configure_int_divider(clk_sys, CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX, CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, 370500000, 2);
-	clock_configure_undivided(clk_hstx, 0, CLOCKS_CLK_HSTX_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, 370500000);
-	// clk_peri clocks the UART. It followed clk_sys, but the SDK still assumed the
-	// old speed, so the GPS UART ran 23 % fast. Take it from the 48 MHz USB PLL.
-	clock_configure_undivided(clk_peri, 0, CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB, USB_CLK_HZ);
-#else
-	// 126 MHz gives the 25.2 MHz pixel clock. Higher voltage keeps HSTX stable.
-	vreg_set_voltage(VREG_VOLTAGE_1_20);
-	sleep_ms(10);
-	set_sys_clock_khz(126000, true);
-#endif
+	clocks_init();
 
 	stdio_init_all();
 	config_load();
 	draw_set_analogue(config.analogue_clock);
 
-	draw_clear(video_back_buffer());
-	multicore_launch_core1(video_run);
-	video_present();
-
 	menu_init(menu_get_utc, menu_set_utc);
+	video_claim_dma();
 	bool net_ok = net_init(on_sync);
 	if (!net_ok) {
 		LOG("wifi: init failed\n");
 	}
+#if !TIME_FROM_GPS
+	// Scan before the video starts: the video can jam the channel.
+	clocks_for_channel(net_ok ? net_find_channel() : 0);
+#endif
+
+	draw_clear(video_back_buffer());
+	multicore_launch_core1(video_run);
+	video_present();
 	led_init(net_ok);
 	bool led_shown = false;
 
@@ -127,6 +110,14 @@ int main(void) {
 	while (true) {
 		net_poll();
 		menu_poll();
+#if !TIME_FROM_GPS
+		// The access point may have moved to a channel that the video jams.
+		if (net_rescan_due()) {
+			video_set_output(false);
+			clocks_for_channel(net_find_channel());
+			video_set_output(true);
+		}
+#endif
 
 		uint64_t now = time_us_64();
 		timekeep_status_t status = timekeep_status(&clock_state, now, net_link_up(), config.resync_interval_s, config.max_sync_age_s);
