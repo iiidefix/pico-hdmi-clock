@@ -274,6 +274,12 @@ ssh root@HOST sh -s -- [SERIAL] < set_time.sh
 
 The script uses a serial command that works while the menu is closed: `T` and the Unix time in UTC, with an optional fraction, then Enter. For example `T1764783000.25`. The board answers `time set`, or an error line. Any other character after the `T` cancels the command and opens the menu.
 
+## How the time propagates
+
+Each sync stores the UTC time and the timer value at the same moment. Between syncs, the clock counts on from there with the RP2350's microsecond timer.
+
+![How the time propagates: every sync stores the UTC time and the timer value, the main loop adds the time passed and draws each new second; on the Pico 2 W the status moves between NOT SYNCHRONIZED, NORMAL and STALE; on the Feather the time source moves from RTC, NONE, GPS CLOCK or MANUAL to GPS at a fix, and to GPS LOST without a fix for 3 s](docs/time-propagation.svg)
+
 ## Feather time sources
 
 The Feather picks its time in this order:
