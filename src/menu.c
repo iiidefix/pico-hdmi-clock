@@ -10,6 +10,7 @@
 #include "draw.h"
 #include "hardware/watchdog.h"
 #include "net.h"
+#include "pico/bootrom.h"
 #include "pico/stdlib.h"
 #include "timekeep.h"
 #include "zones.h"
@@ -122,7 +123,8 @@ static const field_t fields[] = {
 #define ITEM_SET_TIME FIELD_COUNT
 #define ITEM_SAVE (FIELD_COUNT + 1)
 #define ITEM_QUIT (FIELD_COUNT + 2)
-#define ITEM_COUNT (FIELD_COUNT + 3)
+#define ITEM_FLASH (FIELD_COUNT + 3)
+#define ITEM_COUNT (FIELD_COUNT + 4)
 #define TIME_TEXT_LEN 19 // YYYY-MM-DD HH:MM:SS
 
 typedef enum {
@@ -281,7 +283,7 @@ static void render(void) {
 				printf("%s", current_time_text(text, sizeof text) ? text : "(not set)");
 			}
 		} else {
-			printf(i == ITEM_SAVE ? "Save and reboot" : "Quit without saving");
+			printf(i == ITEM_SAVE ? "Save and reboot" : i == ITEM_QUIT ? "Quit without saving" : "Enter flash mode (BOOTSEL)");
 		}
 		printf("\x1b[0m\r\n");
 	}
@@ -481,6 +483,11 @@ static void handle_list_key(int key) {
 		if (selected == ITEM_QUIT) {
 			close_menu("Menu closed. Nothing saved.");
 			return;
+		}
+		if (selected == ITEM_FLASH) {
+			close_menu("Flash mode (BOOTSEL). Nothing saved. Copy the .uf2 file to the RP2350 drive.");
+			sleep_ms(300);
+			reset_usb_boot(0, 0);
 		}
 		if (is_zone_item(selected)) {
 			zone_row = 0;

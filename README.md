@@ -209,6 +209,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
 | Quit without saving | Drops the changes |
+| Enter flash mode (BOOTSEL) | Drops the changes and restarts the board in flash mode, as if BOOTSEL were held at power-on. The board then shows up as the USB drive `RP2350`; copy a `.uf2` file to it to install new firmware |
 
 The Feather has no Wi-Fi, so its menu does not show the Wi-Fi SSID, Wi-Fi password, Hostname, DHCP, IP address, Gateway, DNS server, NTP server, Config secret and Maximum sync age entries.
 
