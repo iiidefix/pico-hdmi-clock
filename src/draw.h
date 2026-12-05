@@ -41,7 +41,8 @@ void draw_title(uint32_t *fb, const char *text);
 // also or only draws the clock face; a negative `hours` draws it without hands.
 void draw_time(uint32_t *fb, int hours, int minutes, int seconds);
 
-// Draws the date below the time in ISO 8601 format: YYYY-MM-DD.
+// Draws the date below the time in ISO 8601 order, with a dot at mid height
+// between the parts: YYYY·MM·DD.
 void draw_date(uint32_t *fb, int year, int month, int day);
 
 // Draws the time zone below the date: the zone name and the offset from UTC in

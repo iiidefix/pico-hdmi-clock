@@ -319,12 +319,17 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 #define TITLE_SCALE 5
 #endif
 
+// The date separator: one pixel in the middle of the glyph. It is
+// the Latin-1 middle dot, a byte outside ASCII, which the menu does not accept.
+#define MIDDLE_DOT '\xb7'
+
 static const struct {
 	char ch;
 	uint8_t rows[GLYPH_H];
 } glyphs[] = {
 	{'-', {0x00, 0x00, 0x00, 0x1f, 0x00, 0x00, 0x00}},
 	{'.', {0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x0c}},
+	{MIDDLE_DOT, {0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00}},
 	{'0', {0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e}},
 	{'1', {0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e}},
 	{'2', {0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f}},
@@ -444,7 +449,7 @@ void draw_title(uint32_t *fb, const char *text) {
 
 void draw_date(uint32_t *fb, int year, int month, int day) {
 	char text[16];
-	snprintf(text, sizeof text, "%04d-%02d-%02d", year, month, day);
+	snprintf(text, sizeof text, "%04d%c%02d%c%02d", year, MIDDLE_DOT, month, MIDDLE_DOT, day);
 	if (g.stacked) {
 		column_add(text, g.date_scale);
 		return;

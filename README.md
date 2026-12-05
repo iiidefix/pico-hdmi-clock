@@ -12,7 +12,7 @@ A digital clock on an HDMI monitor, driven by an RP2350 board. It runs on two bo
 The screen shows:
 
 - the time as `HH:MM:SS` (24-hour),
-- the date as `YYYY-MM-DD` (ISO 8601),
+- the date in ISO 8601 order, with a dot at mid height between the parts: `YYYY·MM·DD`,
 - the time zone and its offset from UTC, for example `EUROPE/BERLIN  UTC+01:00`,
 - a status label: on the Pico 2 W when the time is not fresh, on the Feather the time source.
 
