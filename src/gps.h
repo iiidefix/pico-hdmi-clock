@@ -15,6 +15,8 @@ typedef struct {
 	int64_t utc_s;   // UTC from the sentence. The GPS applies leap seconds. Without
 	                 // a fix it comes from the module's own clock, if it has a time.
 	uint32_t utc_ms; // Milliseconds of the sentence time, usually 0.
+	bool has_pos;    // The sentence has a position.
+	double lat, lon; // Position in degrees: north and east are positive.
 	uint64_t start_us;
 } gps_rmc_t;
 

@@ -301,11 +301,11 @@ A time set by hand counts as a sync. Without Wi-Fi, the label shows `STALE`.
 
 ### Feather
 
-The label shows the time source and the time of the last GPS fix, in local time. A fix from an earlier day shows with its date.
+The label shows the time source and the time of the last GPS fix, in local time. A fix from an earlier day shows with its date. While the GPS has a fix, the label also shows the position.
 
 | Screen | Meaning |
 |---|---|
-| `GPS` | The GPS has a fix and the clock follows it |
+| `GPS  52.5200N 13.4050E` | The GPS has a fix and the clock follows it |
 | `GPS LOST  LAST FIX 14:02:11` | The fix was lost; the clock runs on from the last fix |
 | `RTC  LAST GPS FIX …` | The time came from the RTC, or was set by hand (`MANUAL`) |
 | `RTC  NO GPS FIX` | Time from the RTC; the GPS sends data but has no fix yet |

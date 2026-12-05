@@ -10,6 +10,7 @@
 #include "net.h"
 #include "net_gps.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -56,6 +57,8 @@ static bool had_fix;
 static bool fix_now;
 static int64_t last_fix_utc_s;
 static uint64_t last_fix_us;
+static bool have_pos;
+static double last_lat, last_lon;
 
 static void record(source_t src, int64_t utc_s, uint32_t utc_us, uint64_t mono_us) {
 	timekeep_record_sync(&clock_copy, (uint32_t)utc_s, utc_us, mono_us);
@@ -88,6 +91,11 @@ static void handle_fix(const gps_rmc_t *rmc, uint64_t now) {
 	int64_t clock_us;
 	bool have_time = timekeep_utc_us(&clock_copy, mono_us, &clock_us);
 	int64_t off_us = have_time ? clock_us - gps_us : 0;
+	if (rmc->has_pos) {
+		have_pos = true;
+		last_lat = rmc->lat;
+		last_lon = rmc->lon;
+	}
 	if (!fix_now) {
 		LOG("gps: fix\n");
 	}
@@ -159,7 +167,11 @@ void net_gps_label(char *text, size_t size, int64_t utc_s, const char *tz_rule) 
 	if (utc_s < 0 || source == SOURCE_NONE) {
 		snprintf(text, size, "%s", gps_heard ? "WAITING FOR GPS FIX" : "NOT SYNCHRONIZED");
 	} else if (source == SOURCE_GPS && fix_now) {
-		snprintf(text, size, "GPS");
+		if (have_pos) {
+			snprintf(text, size, "GPS  %.4f%c %.4f%c", fabs(last_lat), last_lat < 0 ? 'S' : 'N', fabs(last_lon), last_lon < 0 ? 'W' : 'E');
+		} else {
+			snprintf(text, size, "GPS");
+		}
 	} else if (had_fix) {
 		char when[48];
 		format_when(when, sizeof when, last_fix_utc_s, utc_s, tz_rule);

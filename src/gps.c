@@ -107,6 +107,14 @@ static int split(char *s, char **fields, int max) {
 	return n;
 }
 
+// Converts an NMEA angle (dddmm.mmmm) and its hemisphere letter to degrees.
+static double nmea_degrees(const char *value, char hemisphere) {
+	double v = atof(value);
+	int deg = (int)(v / 100);
+	double d = deg + (v - deg * 100) / 60;
+	return hemisphere == 'S' || hemisphere == 'W' ? -d : d;
+}
+
 // $--RMC,hhmmss.sss,A,lat,N,lon,E,speed,course,ddmmyy,...
 static bool parse_rmc(char *s, gps_rmc_t *rmc) {
 	char *f[14];
@@ -124,6 +132,11 @@ static bool parse_rmc(char *s, gps_rmc_t *rmc) {
 	}
 	rmc->utc_ms = t[6] == '.' ? (uint32_t)(atof(t + 6) * 1000 + 0.5) : 0;
 	rmc->valid = f[2][0] == 'A';
+	rmc->has_pos = f[3][0] && f[4][0] && f[5][0] && f[6][0];
+	if (rmc->has_pos) {
+		rmc->lat = nmea_degrees(f[3], f[4][0]);
+		rmc->lon = nmea_degrees(f[5], f[6][0]);
+	}
 	return true;
 }
 
