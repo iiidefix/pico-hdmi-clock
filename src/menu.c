@@ -33,7 +33,7 @@ typedef struct {
 	uint8_t address; // 1 + a net_address_t: DHCP sets it, and it is read only while DHCP is on; 0: none
 } field_t;
 
-static const char *const layout_names[LAYOUT_COUNT] = {"digital", "analogue", "both"};
+static const char *const layout_names[LAYOUT_COUNT] = {"digital", "face", "face-digits", "face-mirrored", "face-digits-mirrored"};
 static const char *const rotation_names[] = {"0 degrees", "90 degrees clockwise", "180 degrees", "270 degrees clockwise"};
 
 #if !TIME_FROM_GPS

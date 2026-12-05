@@ -4,19 +4,21 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// The screen layouts. In the analogue layout the clock face sits on the left
-// and the date, zone and label stack on the right. The layout with both clocks
-// adds small digits at the top of that column.
+// The screen layouts. The face layout shows a clock face, followed by a column
+// with the date, zone and label. Face-digits adds small digits as the first
+// block of that column. The mirrored layouts swap the face and the column.
 typedef enum {
 	LAYOUT_DIGITAL,
-	LAYOUT_ANALOGUE,
-	LAYOUT_BOTH,
+	LAYOUT_FACE,
+	LAYOUT_FACE_DIGITS,
+	LAYOUT_FACE_MIRRORED,
+	LAYOUT_FACE_DIGITS_MIRRORED,
 	LAYOUT_COUNT,
 } draw_layout_t;
 
 // Sets the layout and the rotation in quarter turns clockwise (0 to 3). At 1
-// and 3 the screen is in portrait: the analogue layouts put the face at the
-// top, and every layout stacks the text below. `has_title` makes room for the
+// and 3 the screen is in portrait: every layout stacks its parts instead of
+// placing them side by side. `has_title` makes room for the
 // title in the landscape digital layout.
 void draw_init(draw_layout_t layout, int rotation, bool has_title);
 
@@ -51,7 +53,7 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min);
 // letters of the status texts.
 void draw_label(uint32_t *fb, const char *text);
 
-// Places the right column of the analogue layouts. The draw_ functions above
+// Places the column of the face layouts. The draw_ functions above
 // only collect its blocks. Call it after them, before video_present().
 void draw_finish(uint32_t *fb);
 

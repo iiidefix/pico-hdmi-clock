@@ -29,10 +29,11 @@
 #define GAP 12
 #endif
 
-// The analogue layouts put the clock face on the left (landscape) or at the
-// top (portrait). The date, zone and label stack in a column beside or below
-// it, centered with BLOCK_GAP between them. In the layout with both clocks,
-// small digits sit at the top of the column. In portrait the digital layout
+// The face layouts put the clock face first. The date, zone and label stack
+// in a column after it: beside it in landscape, stacked with it in portrait.
+// The blocks are centered with BLOCK_GAP between them. In the face-digits
+// layouts, small digits are the first block of the column. The mirrored
+// layouts put the column first and the face after it. In portrait the digital layout
 // uses the column too, over the full width. COL_DATE_SCALE and COL_SCALE are
 // the largest text scales in the column.
 #if VIDEO_720P
@@ -65,7 +66,7 @@
 #endif
 #define MARGIN 20
 
-// The blocks of the right column, collected until draw_finish() places them.
+// The blocks of the column, collected until draw_finish() places them.
 // Scale 0 is the time in small digits.
 #define COLUMN_BLOCKS 5
 static struct {
@@ -101,7 +102,8 @@ static const digit_size_t portrait_digits = {56, 112, 10, 20, 9};
 
 // Where things go. draw_init() fills it from the layout and the rotation.
 static struct {
-	draw_layout_t layout;
+	draw_layout_t layout; // LAYOUT_DIGITAL, LAYOUT_FACE or LAYOUT_FACE_DIGITS
+	bool mirrored; // the column first, the face after it
 	int rotation; // quarter turns clockwise
 	int w, h; // the screen as drawn, before the rotation
 	bool stacked; // all blocks go into the column: every layout but landscape digital
@@ -282,7 +284,7 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
 	if (g.layout != LAYOUT_DIGITAL) {
 		draw_face(fb, hours, minutes, seconds);
 	}
-	if (g.layout != LAYOUT_ANALOGUE) {
+	if (g.layout != LAYOUT_FACE) {
 		memcpy(column_digits, digits, sizeof column_digits);
 		column_add("", 0);
 	}
@@ -502,6 +504,12 @@ void draw_finish(uint32_t *fb) {
 }
 
 void draw_init(draw_layout_t layout, int rotation, bool has_title) {
+	g.mirrored = layout == LAYOUT_FACE_MIRRORED || layout == LAYOUT_FACE_DIGITS_MIRRORED;
+	if (layout == LAYOUT_FACE_MIRRORED) {
+		layout = LAYOUT_FACE;
+	} else if (layout == LAYOUT_FACE_DIGITS_MIRRORED) {
+		layout = LAYOUT_FACE_DIGITS;
+	}
 	g.layout = layout;
 	g.rotation = rotation;
 	bool portrait = rotation % 2;
@@ -528,6 +536,11 @@ void draw_init(draw_layout_t layout, int rotation, bool has_title) {
 		g.col_x = COLUMN_X;
 		g.col_w = COLUMN_W;
 		g.col_cy = g.h / 2;
+		if (g.mirrored) {
+			// The face on the right, the column on the left.
+			g.face_cx = g.w - g.face_cx;
+			g.col_x = g.w - COLUMN_X - COLUMN_W;
+		}
 	} else if (layout == LAYOUT_DIGITAL) {
 		// Only the column, over the full width.
 		g.col_x = MARGIN;
@@ -543,11 +556,16 @@ void draw_init(draw_layout_t layout, int rotation, bool has_title) {
 		g.col_x = MARGIN;
 		g.col_w = g.w - 2 * MARGIN;
 		g.col_cy = (g.face_cy + FACE_R + MARGIN + g.h) / 2;
+		if (g.mirrored) {
+			// The face at the bottom, the column above it.
+			g.face_cy = g.h - g.face_cy;
+			g.col_cy = g.h - g.col_cy;
+		}
 	}
 	// The hands move anyway, so only the digits and letters count.
 	if (!g.stacked) {
 		g.shift_step = THICK > DATE_SCALE ? THICK : DATE_SCALE;
-	} else if (layout == LAYOUT_ANALOGUE) {
+	} else if (layout == LAYOUT_FACE) {
 		g.shift_step = g.date_scale;
 	} else {
 		g.shift_step = g.col_digits->thick > g.date_scale ? g.col_digits->thick : g.date_scale;

@@ -16,13 +16,15 @@ The screen shows:
 - the time zone and its offset from UTC, for example `EUROPE/BERLIN  UTC+01:00`,
 - a status label: on the Pico 2 W when the time is not fresh, on the Feather the time source.
 
-The menu entry "Clock layout" picks one of three layouts: `digital`, `analogue` and `both`:
+The menu entry "Clock layout" picks one of five layouts. These are `digital`, `face` and `face-digits`:
 
 ![The digital layout at 720p, with the title "Test Room 1"](docs/screenshot-digital.png)
 
-![The analogue layout at 720p, with a title](docs/screenshot-analogue.png)
+![The face layout at 720p, with a title](docs/screenshot-analogue.png)
 
-![The layout with both clocks at 720p, with a title](docs/screenshot-both.png)
+![The face-digits layout at 720p, with a title](docs/screenshot-both.png)
+
+`face-mirrored` and `face-digits-mirrored` are `face` and `face-digits` with the clock face and the text swapped.
 
 The picture is grey on black, in one of three video modes:
 
@@ -199,8 +201,8 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Re-sync interval | 15 to 86400 seconds. On the Feather: how often a GPS fix re-syncs the clock |
 | Maximum sync age | 75 to 2592000 seconds, at least the re-sync interval + 60 |
 | Blink LED | On: the board LED flashes for 0.1 s at the start of each second. Enter switches it on or off |
-| Clock layout | `digital`: big digits. `analogue`: a clock face with hands on the left, the date, time zone and status on the right. `both`: the analogue layout with small digits above the date. Enter picks the next layout |
-| Rotation | Turns the picture by 0, 90, 180 or 270 degrees clockwise, for a monitor on its side or upside down. At 90 and 270 degrees the layouts stack: the face at the top, the text below. Enter picks the next step |
+| Clock layout | `digital`: big digits. `face`: a clock face with hands, followed by the date, time zone and status. `face-digits`: `face` with small digits above the date. `face-mirrored` and `face-digits-mirrored`: the same with the face and the text swapped. Enter picks the next layout |
+| Rotation | Turns the picture by 0, 90, 180 or 270 degrees clockwise, for a monitor on its side or upside down. At 90 and 270 degrees the face and the text stack instead of sitting side by side. Enter picks the next step |
 | Pixel shift | On: the picture moves once a minute, so LCD and OLED screens do not keep a ghost image (burn-in). Each move is the width of the thickest digit or letter stroke, for example 22 pixels for the big digits at 720p. See [Pixel shift](#pixel-shift). Enter switches it on or off |
 | Display detect | On: the video output goes off while no display is connected, read from the HDMI hot plug detect (HPD) line on GPIO11. The Feather's adapter has this wiring built in, so it is on by default there. The Pico 2 W needs [extra wiring](#optional-display-detect), so it is off by default. Enter switches it on or off |
 | Title | Up to 32 characters, shown above the time. Lowercase letters show as capitals. The screen knows the letters A to Z, the digits and `- / _ + :`; other characters show as a gap. Empty: no title |
@@ -236,8 +238,8 @@ Each step is the width of the thickest digit or letter stroke in the layout, so 
 |---|---|---|---|
 | `digital`, landscape | 22 | 15 | 12 |
 | `digital`, portrait | 16 | 10 | 10 |
-| `both` | 14 | 8 | 6 |
-| `analogue` | 7 | 5 | 3 |
+| `face-digits`, `face-digits-mirrored` | 14 | 8 | 6 |
+| `face`, `face-mirrored` | 7 | 5 | 3 |
 
 ### Settings over the network
 
