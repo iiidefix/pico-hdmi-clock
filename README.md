@@ -124,6 +124,8 @@ make PICO_BOARD=adafruit_feather_rp2350 VIDEO_MODE=640x480
 | `make PICO_BOARD=adafruit_feather_rp2350 VIDEO_MODE=640x480` | `build/adafruit_feather_rp2350/640x480/pico_hdmi_clock.uf2` |
 | `make PICO_BOARD=adafruit_feather_rp2350 VIDEO_MODE=800x480` | `build/adafruit_feather_rp2350/800x480/pico_hdmi_clock.uf2` |
 
+`make all` builds every board in every video mode, so all six files above. It stops at the first build that fails.
+
 `make clean` removes all build folders.
 
 ### Build-time defaults
