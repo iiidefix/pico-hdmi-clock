@@ -154,6 +154,7 @@ int main(void) {
 			}
 		}
 
+		const char *tz_rule = zone_rule(config.tz_rule);
 		uint32_t frac_us = second >= 0 ? (uint32_t)(utc_us % 1000000) : 0;
 #if TIME_FROM_GPS
 		// Two flashes a second with a GPS fix, one without. Always on without a
@@ -172,7 +173,7 @@ int main(void) {
 		// The label can change without a new second, for example when the first
 		// GPS sentence arrives before the clock has a time.
 		char label[80];
-		net_gps_label(label, sizeof label, second, zone_rule(config.tz_rule));
+		net_gps_label(label, sizeof label, second, tz_rule);
 		bool label_changed = strcmp(label, shown_label) != 0;
 #else
 		bool label_changed = false;
@@ -183,14 +184,14 @@ int main(void) {
 			draw_shift(config.pixel_shift ? (uint32_t)(now / 60000000) : 0);
 			struct tm local = {.tm_hour = -1};
 			if (second >= 0) {
-				timekeep_local(second, zone_rule(config.tz_rule), &local);
+				timekeep_local(second, tz_rule, &local);
 			}
 			draw_title(fb, config.title);
 			draw_time(fb, local.tm_hour, local.tm_min, local.tm_sec);
 			if (second >= 0) {
 				draw_date(fb, local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
-				bool named = zone_rule(config.tz_rule) != config.tz_rule;
-				draw_zone(fb, named ? config.tz_rule : NULL, timekeep_utc_offset_min(second, zone_rule(config.tz_rule)));
+				bool named = tz_rule != config.tz_rule;
+				draw_zone(fb, named ? config.tz_rule : NULL, timekeep_utc_offset_min(second, tz_rule));
 			}
 #if TIME_FROM_GPS
 			// Boards without Wi-Fi show the time source and the last GPS fix.

@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "config.h"
+
 // A text menu on the USB serial port. Press any key in a terminal program to
 // open it. It uses ANSI escape codes, so any terminal program works.
 //
@@ -24,8 +26,6 @@ void menu_poll(void);
 
 // True while the menu is on screen. The log must stay quiet then.
 bool menu_is_open(void);
-
-#include "config.h"
 
 // Remote configuration uses the menu's settings and checks. Each setting has a
 // key, for example ssid, tz or rotation.

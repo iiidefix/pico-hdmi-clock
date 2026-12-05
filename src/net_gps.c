@@ -67,6 +67,12 @@ static void record(source_t src, int64_t utc_s, uint32_t utc_us, uint64_t mono_u
 	rtc_write_pending = rtc_ok && (src == SOURCE_GPS || src == SOURCE_MANUAL);
 }
 
+// Records the time and passes it to the clock in main.c.
+static void sync_clock(source_t src, int64_t utc_s, uint32_t utc_us, uint64_t mono_us) {
+	record(src, utc_s, utc_us, mono_us);
+	sync_callback((uint32_t)utc_s, utc_us, mono_us);
+}
+
 bool net_init(net_sync_callback_t on_sync) {
 	sync_callback = on_sync;
 	rtc_ok = rtc_init();
@@ -76,8 +82,7 @@ bool net_init(net_sync_callback_t on_sync) {
 		LOG("rtc: not found\n");
 	} else if (rtc_read(&utc_s, &mono_us)) {
 		LOG("rtc: time read\n");
-		record(SOURCE_RTC, utc_s, 0, mono_us);
-		sync_callback((uint32_t)utc_s, 0, mono_us);
+		sync_clock(SOURCE_RTC, utc_s, 0, mono_us);
 	} else {
 		LOG("rtc: no valid time\n");
 	}
@@ -103,8 +108,7 @@ static void handle_fix(const gps_rmc_t *rmc, uint64_t now) {
 		if (have_time) {
 			LOG("gps: sync, the clock was %+lld ms off\n", (long long)(off_us / 1000));
 		}
-		record(SOURCE_GPS, rmc->utc_s, rmc->utc_ms * 1000, mono_us);
-		sync_callback((uint32_t)rmc->utc_s, rmc->utc_ms * 1000, mono_us);
+		sync_clock(SOURCE_GPS, rmc->utc_s, rmc->utc_ms * 1000, mono_us);
 		last_gps_sync_us = now;
 	}
 	had_fix = true;
@@ -123,8 +127,7 @@ void net_poll(void) {
 			// No other time yet: take the GPS module's clock until the first fix.
 			uint64_t mono_us = rmc.start_us - RMC_DELAY_US;
 			LOG("gps: time from the module clock, no fix yet\n");
-			record(SOURCE_GPS_CLOCK, rmc.utc_s, rmc.utc_ms * 1000, mono_us);
-			sync_callback((uint32_t)rmc.utc_s, rmc.utc_ms * 1000, mono_us);
+			sync_clock(SOURCE_GPS_CLOCK, rmc.utc_s, rmc.utc_ms * 1000, mono_us);
 		}
 	}
 	if (fix_now && now - last_fix_us > FIX_TIMEOUT_US) {

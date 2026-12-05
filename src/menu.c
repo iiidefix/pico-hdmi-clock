@@ -126,6 +126,8 @@ static const field_t fields[] = {
 #define ITEM_FLASH (FIELD_COUNT + 3)
 #define ITEM_COUNT (FIELD_COUNT + 4)
 #define TIME_TEXT_LEN 19 // YYYY-MM-DD HH:MM:SS
+#define MSG_CHANGED "Changed. Choose \"Save and reboot\" to keep it."
+#define MSG_NOT_SAVED "Menu closed. Nothing saved."
 
 typedef enum {
 	KEY_UP = 256,
@@ -202,7 +204,7 @@ static const char *text_of(const config_t *c, const field_t *f) {
 
 // Turning DHCP off starts the fixed addresses from the ones in use.
 static void copy_addresses(config_t *c) {
-	for (size_t i = 0; i < sizeof fields / sizeof fields[0]; i++) {
+	for (size_t i = 0; i < FIELD_COUNT; i++) {
 		if (from_dhcp(c, &fields[i])) {
 			snprintf((char *)c + fields[i].offset, fields[i].size, "%s", text_of(c, &fields[i]));
 		}
@@ -481,7 +483,7 @@ static void handle_list_key(int key) {
 			return;
 		}
 		if (selected == ITEM_QUIT) {
-			close_menu("Menu closed. Nothing saved.");
+			close_menu(MSG_NOT_SAVED);
 			return;
 		}
 		if (selected == ITEM_FLASH) {
@@ -515,7 +517,7 @@ static void handle_list_key(int key) {
 		break;
 	case 'q':
 	case KEY_ESC:
-		close_menu("Menu closed. Nothing saved.");
+		close_menu(MSG_NOT_SAVED);
 		return;
 	}
 	render();
@@ -533,9 +535,9 @@ static void handle_edit_key(int key) {
 		if (!message) {
 			mode = MODE_LIST;
 #if TIME_FROM_GPS
-			message = is_time ? "Time set. It applies at once; the RTC gets it within a second." : "Changed. Choose \"Save and reboot\" to keep it.";
+			message = is_time ? "Time set. It applies at once; the RTC gets it within a second." : MSG_CHANGED;
 #else
-			message = is_time ? "Time set. It applies at once and is not saved." : "Changed. Choose \"Save and reboot\" to keep it.";
+			message = is_time ? "Time set. It applies at once and is not saved." : MSG_CHANGED;
 #endif
 		}
 	} else if (key == 127 || key == 8) {
@@ -569,7 +571,7 @@ static void handle_zone_key(int key) {
 		}
 		strcpy(draft.tz_rule, zones[zone_row - 1].name);
 		mode = MODE_LIST;
-		message = "Changed. Choose \"Save and reboot\" to keep it.";
+		message = MSG_CHANGED;
 		break;
 	case KEY_ESC:
 		mode = MODE_LIST;

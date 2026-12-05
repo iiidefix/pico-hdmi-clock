@@ -20,7 +20,7 @@
 
 static bool present;
 
-static int bcd(uint8_t v) {
+static int from_bcd(uint8_t v) {
 	return (v >> 4) * 10 + (v & 0x0f);
 }
 
@@ -64,8 +64,8 @@ bool rtc_read(int64_t *utc_s, uint64_t *mono_us) {
 	} while (r[0] == first[0] && time_us_64() < deadline);
 	*mono_us = time_us_64();
 	char text[24];
-	snprintf(text, sizeof text, "20%02d-%02d-%02d %02d:%02d:%02d", bcd(r[6]), bcd(r[5] & 0x1f), bcd(r[3] & 0x3f),
-		bcd(r[2] & 0x3f), bcd(r[1] & 0x7f), bcd(r[0] & 0x7f));
+	snprintf(text, sizeof text, "20%02d-%02d-%02d %02d:%02d:%02d", from_bcd(r[6]), from_bcd(r[5] & 0x1f), from_bcd(r[3] & 0x3f),
+		from_bcd(r[2] & 0x3f), from_bcd(r[1] & 0x7f), from_bcd(r[0] & 0x7f));
 	return timekeep_parse_utc(text, utc_s);
 }
 

@@ -275,8 +275,13 @@ static void draw_digits(uint32_t *fb, const digit_size_t *d, int x, int y, const
 }
 
 void draw_time(uint32_t *fb, int hours, int minutes, int seconds) {
-	// A negative hours value draws dashes: --:--:--
-	int digits[6] = {hours < 0 ? -1 : hours / 10, hours < 0 ? -1 : hours % 10, hours < 0 ? -1 : minutes / 10, hours < 0 ? -1 : minutes % 10, hours < 0 ? -1 : seconds / 10, hours < 0 ? -1 : seconds % 10};
+	int digits[6] = {hours / 10, hours % 10, minutes / 10, minutes % 10, seconds / 10, seconds % 10};
+	if (hours < 0) {
+		// Dashes: --:--:--
+		for (int i = 0; i < 6; i++) {
+			digits[i] = -1;
+		}
+	}
 	if (!g.stacked) {
 		draw_digits(fb, &big_digits, (g.w - digits_width(&big_digits)) / 2, g.time_y, digits);
 		return;
@@ -362,6 +367,17 @@ static const struct {
 	{'Z', {0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f}},
 };
 
+// The width of `len` characters at a scale, without the gap after the last one.
+static int text_width(int len, int scale) {
+	return len * (GLYPH_W + 1) * scale - scale;
+}
+
+static void to_upper(char *text) {
+	for (char *p = text; *p; p++) {
+		*p = (char)toupper((unsigned char)*p);
+	}
+}
+
 static void draw_glyph(uint32_t *fb, int x, int y, int scale, char ch) {
 	for (size_t i = 0; i < sizeof glyphs / sizeof glyphs[0]; i++) {
 		if (glyphs[i].ch != ch) {
@@ -380,11 +396,10 @@ static void draw_glyph(uint32_t *fb, int x, int y, int scale, char ch) {
 
 // Draws the first `len` characters of a text, centered on x = cx.
 static void draw_text_at(uint32_t *fb, int cx, int y, int scale, const char *text, int len) {
-	int advance = (GLYPH_W + 1) * scale;
-	int x = cx - (len * advance - scale) / 2;
+	int x = cx - text_width(len, scale) / 2;
 	for (int i = 0; i < len; i++) {
 		draw_glyph(fb, x, y, scale, text[i]);
-		x += advance;
+		x += (GLYPH_W + 1) * scale;
 	}
 }
 
@@ -401,7 +416,7 @@ static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
 		const char *end = strstr(text, "  ");
 		int len = end ? (int)(end - text) : (int)strlen(text);
 		int scale = max_scale;
-		while (scale > 1 && len * (GLYPH_W + 1) * scale - scale > g.col_w) {
+		while (scale > 1 && text_width(len, scale) > g.col_w) {
 			scale--;
 		}
 		draw_text_at(fb, g.col_x + g.col_w / 2, y, scale, text, len);
@@ -413,9 +428,7 @@ static void draw_column(uint32_t *fb, int y, int max_scale, const char *text) {
 void draw_title(uint32_t *fb, const char *text) {
 	char upper[80];
 	snprintf(upper, sizeof upper, "%s", text);
-	for (char *p = upper; *p; p++) {
-		*p = (char)toupper((unsigned char)*p);
-	}
+	to_upper(upper);
 	if (g.stacked) {
 		column_add(upper, g.text_scale);
 		return;
@@ -423,7 +436,7 @@ void draw_title(uint32_t *fb, const char *text) {
 	// A long title gets a smaller size, so it fits on the screen.
 	int n = (int)strlen(upper);
 	int scale = TITLE_SCALE;
-	while (scale > 1 && n * (GLYPH_W + 1) * scale - scale > g.w - 2 * MARGIN) {
+	while (scale > 1 && text_width(n, scale) > g.w - 2 * MARGIN) {
 		scale--;
 	}
 	draw_text(fb, g.title_y, scale, upper);
@@ -451,15 +464,13 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min) {
 		}
 		n += snprintf(text + n, sizeof text - n, "UTC%c%02d:%02d", sign, abs(offset_min) / 60, abs(offset_min) % 60);
 	}
-	for (char *p = text; *p; p++) {
-		*p = (char)toupper((unsigned char)*p);
-	}
+	to_upper(text);
 	if (g.stacked) {
 		column_add(text, g.text_scale);
 		return;
 	}
 	// A long zone name gets the smaller size, so it fits on the screen.
-	int scale = n * (GLYPH_W + 1) * ZONE_SCALE - ZONE_SCALE <= g.w ? ZONE_SCALE : ZONE_SMALL_SCALE;
+	int scale = text_width(n, ZONE_SCALE) <= g.w ? ZONE_SCALE : ZONE_SMALL_SCALE;
 	draw_text(fb, g.zone_y, scale, text);
 }
 
@@ -470,7 +481,7 @@ void draw_label(uint32_t *fb, const char *text) {
 	}
 	// A long label gets a smaller size, so it fits on the screen.
 	int n = (int)strlen(text);
-	int scale = n * (GLYPH_W + 1) * LABEL_SCALE - LABEL_SCALE <= g.w ? LABEL_SCALE : LABEL_SCALE * 2 / 3;
+	int scale = text_width(n, LABEL_SCALE) <= g.w ? LABEL_SCALE : LABEL_SCALE * 2 / 3;
 	draw_text(fb, g.label_y, scale, text);
 }
 

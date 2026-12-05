@@ -137,9 +137,6 @@ void net_poll(void) {
 	if (up != link_up) {
 		link_up = up;
 		LOG("wifi: link %s\n", up ? "up" : "down");
-		if (!up) {
-			next_rescan = make_timeout_time_ms(FIRST_RESCAN_MS);
-		}
 		if (up) {
 			// A fresh start syncs at once instead of waiting for a retry timer.
 			if (sntp_ready) {
@@ -147,6 +144,8 @@ void net_poll(void) {
 			}
 			sntp_init();
 			sntp_ready = true;
+		} else {
+			next_rescan = make_timeout_time_ms(FIRST_RESCAN_MS);
 		}
 	}
 	if (!up && absolute_time_diff_us(last_attempt, get_absolute_time()) > RETRY_US) {
