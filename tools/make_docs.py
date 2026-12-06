@@ -4,20 +4,31 @@
 #	python3 tools/make_docs.py
 #
 # It builds tools/render_frame.c with src/draw.c for this computer (needs gcc),
-# renders 720p frames and writes them as PNG files, grey on black like the
-# screen.
+# renders 720p frames and writes them as PNG files in the captured colours.
+# It also writes the colour palette as an SVG file.
 import os
 import struct
 import subprocess
 import tempfile
 import zlib
 
-# The firmware sends lit pixels at half brightness. An MS2109 USB capture
-# device shows them at this grey level.
-GREY = 0x8b
+# The colours of the settings "Colour" and "Background", in the order of
+# "Colour". The firmware sends them at half brightness. These are the RGB
+# values an MS2109 USB capture device shows: the same in all three video
+# modes. Capture them again after changing the video output.
+COLOURS = {
+	"grey": (0x8b, 0x8b, 0x8b),
+	"red": (0x9f, 0x00, 0x00),
+	"green": (0x00, 0x99, 0x00),
+	"blue": (0x00, 0x00, 0xa5),
+	"yellow": (0x8b, 0x90, 0x00),
+	"cyan": (0x00, 0x94, 0x90),
+	"magenta": (0x99, 0x00, 0x9a),
+	"black": (0x00, 0x00, 0x00),
+}
 
-# The colours of the tiles in colour_grid(), as RGB values.
-COLOURS = {"grey": (GREY, GREY, GREY), "black": (0, 0, 0)}
+# The grey level of lit pixels in the grey on black images.
+GREY = COLOURS["grey"][0]
 
 # Layouts, as in draw_layout_t.
 DIGITAL, FACE, FACE_DIGITS, FACE_DIGITS_MIRRORED = 0, 1, 2, 4
@@ -105,6 +116,30 @@ def colour_grid(tiles, columns):
 	return w, h, out
 
 
+def write_palette_svg(path, columns=4):
+	"""Writes a swatch for each colour, with its name and RGB value."""
+	sw, sh, gap, label_h = 160, 90, 20, 44
+	rows_n = (len(COLOURS) + columns - 1) // columns
+	w = columns * sw + (columns + 1) * gap
+	h = rows_n * (sh + label_h) + (rows_n + 1) * gap
+	out = [
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="DejaVu Sans, Arial, sans-serif" font-size="14">' % (w, h, w, h),
+		'<style>@media (prefers-color-scheme: dark) { .bg { fill: #0d1117; } .name { fill: #e6edf3; } .rgb { fill: #9da7b3; } }</style>',
+		'<rect width="%d" height="%d" fill="#fff" class="bg"/>' % (w, h),
+	]
+	for n, (name, rgb) in enumerate(COLOURS.items()):
+		x = gap + (n % columns) * (sw + gap)
+		y = gap + (n // columns) * (sh + label_h + gap)
+		cx = x + sw // 2
+		hex_rgb = "#%02x%02x%02x" % rgb
+		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="#888" stroke-width="1"/>' % (x, y, sw, sh, hex_rgb))
+		out.append('<text x="%d" y="%d" text-anchor="middle" font-weight="bold" fill="#222" class="name">%s</text>' % (cx, y + sh + 19, name))
+		out.append('<text x="%d" y="%d" text-anchor="middle" fill="#444" class="rgb">%s</text>' % (cx, y + sh + 37, hex_rgb))
+	out.append("</svg>")
+	with open(path, "w") as f:
+		f.write("\n".join(out) + "\n")
+
+
 def crop(rows, x0, x1):
 	"""Cuts columns x0 to x1 (exclusive) out of 1-bit rows."""
 	out = []
@@ -143,6 +178,9 @@ def main():
 		for name, layout in (("digital", DIGITAL), ("analogue", FACE), ("both", FACE_DIGITS_MIRRORED)):
 			write_png("docs/screenshot-%s.png" % name, render(exe, layout, title="Test Room 1")[2])
 		write_png("docs/digit-styles.png", stacked([render(exe, digits=d, title=t, time="12:47:38", date="-") for d, t in ((0, "SQUARE"), (1, "POINTED"))], 40))
+		tiles = [(render(exe, FACE_DIGITS, title="%s on %s" % (fg, bg)), fg, bg) for fg, bg in (("yellow", "blue"), ("green", "black"), ("black", "cyan"), ("magenta", "black"))]
+		write_rgb_png("docs/colours.png", *colour_grid(tiles, 2))
+		write_palette_svg("docs/colour-palette.svg")
 		tiles = [(render(exe, font=f, title=t, time="12:47:38", date="2026-12-06", label="WAITING FOR GPS FIX"), "grey", "black") for f, t in ((0, "Typography: pixel"), (1, "Typography: dots"), (2, "Typography: smooth"), (3, "Typography: italic"))]
 		write_rgb_png("docs/text-fonts.png", *colour_grid(tiles, 2))
 

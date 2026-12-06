@@ -21,6 +21,11 @@
 // before net_init().
 void video_claim_dma(void);
 
+// Sets the colours as RGB bit masks (4 red, 2 green, 1 blue, each at half
+// brightness): `fg` for the lit pixels, `bg` for the dark ones. Call it before
+// video_run().
+void video_set_colours(uint8_t fg, uint8_t bg);
+
 // Starts the video output. Call it on the core that must serve the video
 // interrupt. It does not return.
 void video_run(void);

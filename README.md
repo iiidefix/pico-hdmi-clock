@@ -34,7 +34,15 @@ The menu entry "Text font" picks the font of the date, time zone, label and titl
 
 ![The digital layout in the four text fonts: pixel, dots, smooth and italic, rendered at 720p and shown at half size](docs/text-fonts.png)
 
-The picture is grey on black, in one of three video modes:
+The menu entries "Colour" and "Background" pick the colours of the lit and the dark pixels:
+
+![The face-digits layout in four colour pairs: yellow on blue, green on black, black on cyan and magenta on black, rendered at 720p and shown at half size](docs/colours.png)
+
+The colours as an MS2109 USB capture device shows them:
+
+![The eight colours with their captured RGB values: grey #8b8b8b, red #9f0000, green #009900, blue #0000a5, yellow #8b9000, cyan #009490, magenta #99009a and black #000000](docs/colour-palette.svg)
+
+The picture is grey on black by default, in one of three video modes. The settings "Colour" and "Background" change the colours:
 
 | Mode | Default on | Works with |
 |---|---|---|
@@ -214,6 +222,8 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Clock layout | `digital`: big digits. `face`: a clock face with hands, followed by the date, time zone and status. `face-digits`: `face` with small digits above the date. `face-mirrored` and `face-digits-mirrored`: the same with the face and the text swapped. Enter picks the next layout |
 | Digit style | The look of the seven-segment digits. `square`: plain bars. `pointed`: bars with pointed ends and small gaps, like an LED display. Enter picks the next style |
 | Text font | The font of the date, time zone, label and title. `pixel`: blocky 5x7 letters. `dots`: the 5x7 letters as round dots, like an LED matrix. `smooth`: round strokes with clean curves and diagonals. `italic`: the smooth strokes, slanted to the right. All have the same size. Enter picks the next font |
+| Colour | The colour of the lit pixels: `grey` (default), `red`, `green`, `blue`, `yellow`, `cyan`, `magenta` or `black`. All colours are at half brightness. Enter picks the next colour |
+| Background | The colour of the dark pixels: `black` (default), `grey`, `red`, `green`, `blue`, `yellow`, `cyan` or `magenta`. Enter picks the next colour |
 | Rotation | Turns the picture by 0, 90, 180 or 270 degrees clockwise, for a monitor on its side or upside down. At 90 and 270 degrees the face and the text stack instead of sitting side by side. Enter picks the next step |
 | Pixel shift | On: the picture moves once a minute, so LCD and OLED screens do not keep a ghost image (burn-in). Each move is the width of the thickest digit or letter stroke, for example 22 pixels for the big digits at 720p. See [Pixel shift](#pixel-shift). Enter switches it on or off |
 | Screen flash | `off`, or every 1, 5, 10, 15, 30 or 60 minutes. The picture then shows inverted, black on white, for 0.2 s at the start of each interval. The intervals count from the full hour in local time, so 15 minutes flashes at :00, :15, :30 and :45. Enter picks the next step |

@@ -21,6 +21,19 @@ static video_lines_t lines;
 
 static uint32_t framebuffers[2][VIDEO_HEIGHT * VIDEO_WORDS_PER_LINE];
 
+// The HSTX port gets 4 bits per pixel: bit 0 is the pixel, bit 1 its opposite,
+// bit 2 always 0 and bit 3 always 1. Each colour channel reads one of them, so
+// it is on for the lit pixels, the dark pixels, all pixels or none. The
+// interrupt handler widens each line of the 1-bit framebuffer into one of these
+// two line buffers just before it goes out.
+#define LINE_WORDS (VIDEO_WIDTH / 8)
+static uint32_t line_buffers[2][LINE_WORDS];
+// The 4-bit pixels for each byte of 8 framebuffer pixels. Not const: the
+// interrupt handler must read it from RAM, never from flash.
+static uint32_t widen[256];
+// The colours as RGB bit masks: 4 red, 2 green, 1 blue.
+static uint8_t fg_rgb = 7, bg_rgb = 0;
+
 // The interrupt handler reads these. Core 1 owns them while video runs.
 static const uint32_t *volatile front = framebuffers[0];
 static uint32_t *volatile back = framebuffers[1];
@@ -29,6 +42,19 @@ static volatile bool swap_requested;
 static uint32_t v_scanline;
 static bool vactive_cmdlist_posted;
 static bool dma_pong;
+
+// Widens a framebuffer line into a line buffer.
+static void __scratch_x("") widen_line(uint line, uint32_t *out) {
+	const uint32_t *in = &front[line * VIDEO_WORDS_PER_LINE];
+	for (uint i = 0; i < VIDEO_WORDS_PER_LINE; i++) {
+		uint32_t w = in[i];
+		out[0] = widen[w & 0xff];
+		out[1] = widen[(w >> 8) & 0xff];
+		out[2] = widen[(w >> 16) & 0xff];
+		out[3] = widen[w >> 24];
+		out += 4;
+	}
+}
 
 // Runs from RAM so that flash access never delays a video line.
 static void __scratch_x("") dma_irq_handler(void) {
@@ -43,15 +69,24 @@ static void __scratch_x("") dma_irq_handler(void) {
 	} else if (v_scanline < V_FRONT_PORCH + V_SYNC_WIDTH + V_BACK_PORCH) {
 		ch->read_addr = (uintptr_t)lines.vsync_off.words;
 		ch->transfer_count = lines.vsync_off.len;
+		if (v_scanline == V_FRONT_PORCH + V_SYNC_WIDTH + V_BACK_PORCH - 1) {
+			// The last blank line: prepare the first picture line.
+			widen_line(0, line_buffers[0]);
+		}
 	} else if (!vactive_cmdlist_posted) {
 		ch->read_addr = (uintptr_t)lines.active.words;
 		ch->transfer_count = lines.active.len;
 		vactive_cmdlist_posted = true;
 	} else {
 		uint line = v_scanline - (V_TOTAL_LINES - VIDEO_HEIGHT);
-		ch->read_addr = (uintptr_t)&front[line * VIDEO_WORDS_PER_LINE];
-		ch->transfer_count = VIDEO_WORDS_PER_LINE;
+		ch->read_addr = (uintptr_t)line_buffers[line & 1];
+		ch->transfer_count = LINE_WORDS;
 		vactive_cmdlist_posted = false;
+		// Prepare the next line after the DMA channel is set up, so the setup
+		// is never late. The other buffer is free: its line has gone out.
+		if (line + 1 < VIDEO_HEIGHT) {
+			widen_line(line + 1, line_buffers[(line + 1) & 1]);
+		}
 	}
 
 	if (!vactive_cmdlist_posted) {
@@ -66,18 +101,26 @@ static void __scratch_x("") dma_irq_handler(void) {
 	}
 }
 
+// The rotation for the lane of one colour channel: it moves the 4-bit pixel's
+// bit for that channel to bit 7, which the encoder reads as the colour (half
+// brightness). Bit 0 (rotation 25) is the pixel, bit 1 (26) its opposite, bit 2
+// (27) always 0 and bit 3 (28) always 1.
+static uint32_t lane_rotation(uint8_t channel) {
+	bool fg = fg_rgb & channel;
+	bool bg = bg_rgb & channel;
+	return fg && bg ? 28 : fg ? 25 : bg ? 26 : 27;
+}
+
 static void hstx_init(void) {
-	// Pixel data: one bit per pixel, the same on all three lanes. The rotation
-	// moves bit 0 to bit 7, which the encoder reads as the colour. Each pixel
-	// shifts the word right by 1 bit, 32 times per word (field value 0 is 32).
-	uint32_t lane = (0u << HSTX_CTRL_EXPAND_TMDS_L0_NBITS_LSB) | (25u << HSTX_CTRL_EXPAND_TMDS_L0_ROT_LSB);
+	// Lane 0 is blue, lane 1 green and lane 2 red. Each lane takes 1 bit.
 	hstx_ctrl_hw->expand_tmds =
-		(lane << 0) |
-		(0u << HSTX_CTRL_EXPAND_TMDS_L1_NBITS_LSB) | (25u << HSTX_CTRL_EXPAND_TMDS_L1_ROT_LSB) |
-		(0u << HSTX_CTRL_EXPAND_TMDS_L2_NBITS_LSB) | (25u << HSTX_CTRL_EXPAND_TMDS_L2_ROT_LSB);
+		(0u << HSTX_CTRL_EXPAND_TMDS_L0_NBITS_LSB) | (lane_rotation(1) << HSTX_CTRL_EXPAND_TMDS_L0_ROT_LSB) |
+		(0u << HSTX_CTRL_EXPAND_TMDS_L1_NBITS_LSB) | (lane_rotation(2) << HSTX_CTRL_EXPAND_TMDS_L1_ROT_LSB) |
+		(0u << HSTX_CTRL_EXPAND_TMDS_L2_NBITS_LSB) | (lane_rotation(4) << HSTX_CTRL_EXPAND_TMDS_L2_ROT_LSB);
+	// Each pixel shifts the word right by 4 bits, 8 times per word.
 	hstx_ctrl_hw->expand_shift =
-		(0u << HSTX_CTRL_EXPAND_SHIFT_ENC_N_SHIFTS_LSB) |
-		(1u << HSTX_CTRL_EXPAND_SHIFT_ENC_SHIFT_LSB) |
+		(8u << HSTX_CTRL_EXPAND_SHIFT_ENC_N_SHIFTS_LSB) |
+		(4u << HSTX_CTRL_EXPAND_SHIFT_ENC_SHIFT_LSB) |
 		(1u << HSTX_CTRL_EXPAND_SHIFT_RAW_N_SHIFTS_LSB) |
 		(0u << HSTX_CTRL_EXPAND_SHIFT_RAW_SHIFT_LSB);
 
@@ -129,8 +172,21 @@ static void dma_init(void) {
 	dma_channel_start(DMA_PING);
 }
 
+void video_set_colours(uint8_t fg, uint8_t bg) {
+	fg_rgb = fg;
+	bg_rgb = bg;
+}
+
 void video_run(void) {
 	video_build_lines(&lines);
+	// Lit pixels become 1001, dark pixels 1010: see line_buffers.
+	for (uint b = 0; b < 256; b++) {
+		uint32_t w = 0;
+		for (uint i = 0; i < 8; i++) {
+			w |= (b & (1u << i) ? 0x9u : 0xau) << (4 * i);
+		}
+		widen[b] = w;
+	}
 	// Lets core 0 stop this core while it writes the flash.
 	multicore_lockout_victim_init();
 	hstx_init();

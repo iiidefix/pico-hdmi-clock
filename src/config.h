@@ -13,6 +13,9 @@ typedef struct {
 	char password[64];
 	char ntp_server[64];
 	char tz_rule[48]; // a zone name from zones.c, or a custom POSIX rule
+	// Here, not at the end: this byte was padding, so older saved settings stay
+	// valid and read 0 (black).
+	uint8_t bg_colour; // an index into the background colours; 0: black
 	uint32_t resync_interval_s;
 	uint32_t max_sync_age_s;
 	bool blink_led; // flash the board LED at the start of each second
@@ -30,11 +33,17 @@ typedef struct {
 	uint8_t screen_flash; // an index into the screen flash intervals; 0: off
 	uint8_t digit_style; // 0: square segments, 1: pointed segments
 	uint8_t text_font; // a draw_text_font_t value; 0: the 5x7 pixel font
+	uint8_t fg_colour; // an index into the foreground colours; 0: grey
 	uint32_t crc;
 } config_t;
 
 // The screen flash intervals: off, then 1, 5, 10, 15, 30 and 60 minutes.
 #define SCREEN_FLASH_COUNT 7
+
+// The foreground colours: grey, red, green, blue, yellow, cyan, magenta and
+// black. The background colours: black, then the same without black.
+#define FG_COLOUR_COUNT 8
+#define BG_COLOUR_COUNT 8
 
 // The settings in use. config_load() fills them.
 extern config_t config;

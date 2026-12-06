@@ -36,6 +36,10 @@ static timekeep_t clock_state;
 
 // The screen flash intervals in minutes, in the order of the menu choices.
 static const uint8_t screen_flash_minutes[SCREEN_FLASH_COUNT] = {0, 1, 5, 10, 15, 30, 60};
+// The colours as RGB bit masks for video_set_colours(), in the order of the
+// menu choices.
+static const uint8_t fg_colour_rgb[FG_COLOUR_COUNT] = {7, 4, 2, 1, 6, 3, 5, 0};
+static const uint8_t bg_colour_rgb[BG_COLOUR_COUNT] = {0, 7, 4, 2, 1, 6, 3, 5};
 // How long the screen flash lasts.
 #define SCREEN_FLASH_US 200000
 static bool led_ok;
@@ -114,6 +118,7 @@ int main(void) {
 #endif
 
 	draw_clear(video_back_buffer());
+	video_set_colours(fg_colour_rgb[config.fg_colour < FG_COLOUR_COUNT ? config.fg_colour : 0], bg_colour_rgb[config.bg_colour < BG_COLOUR_COUNT ? config.bg_colour : 0]);
 	multicore_launch_core1(video_run);
 	video_present();
 	led_init(net_ok);
