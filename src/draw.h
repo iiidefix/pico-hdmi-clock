@@ -19,8 +19,10 @@ typedef enum {
 // Sets the layout and the rotation in quarter turns clockwise (0 to 3). At 1
 // and 3 the screen is in portrait: every layout stacks its parts instead of
 // placing them side by side. `has_title` makes room for the
-// title in the landscape digital layout.
-void draw_init(draw_layout_t layout, int rotation, bool has_title);
+// title in the landscape digital layout. `pointed_digits` draws the segments
+// of the digits with pointed ends and small gaps, like an LED display, instead
+// of square bars.
+void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits);
 
 // Moves everything drawn after this call. Each minute picks the next of 9
 // positions on a 3x3 grid. The step is the thickest stroke of the digits and

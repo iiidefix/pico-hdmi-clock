@@ -115,6 +115,7 @@ static struct {
 	int shift_step; // the thickest stroke of the digits and letters on screen
 	int shift_x, shift_y; // the pixel shift, on the screen after the rotation
 	float spin; // extra turns for all clock hands, see draw_spin()
+	bool pointed; // digits with pointed segments; false: square bars
 } g;
 
 // The pixel shift positions, in steps of g.shift_step. Each is one step from the
@@ -243,17 +244,55 @@ static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
 	draw_line(fb, g.face_cx, g.face_cy, g.face_cx, g.face_cy, RING + 3);
 }
 
+// Draws a segment with pointed 45 degree ends, like on an LED display. It runs
+// from (x0, y0) to (x1, y1), horizontal or vertical, with the tips on those
+// points. The center line of the segment goes through them.
+static void draw_segment(uint32_t *fb, int x0, int y0, int x1, int y1, int thick) {
+	int half = thick / 2;
+	for (int d = -half; d < thick - half; d++) {
+		int inset = abs(d);
+		if (y0 == y1) {
+			for (int x = x0 + inset; x <= x1 - inset; x++) {
+				set_pixel(fb, x, y0 + d);
+			}
+		} else {
+			for (int y = y0 + inset; y <= y1 - inset; y++) {
+				set_pixel(fb, x0 + d, y);
+			}
+		}
+	}
+}
+
 static void draw_digit(uint32_t *fb, const digit_size_t *d, int x, int y, int digit) {
-	int half = (d->h - d->thick) / 2;
 	// A negative digit is a dash.
 	uint8_t s = digit < 0 ? SEG_G : digit_segments[digit];
-	if (s & SEG_A) fill_rect(fb, x, y, d->w, d->thick);
-	if (s & SEG_G) fill_rect(fb, x, y + half, d->w, d->thick);
-	if (s & SEG_D) fill_rect(fb, x, y + d->h - d->thick, d->w, d->thick);
-	if (s & SEG_F) fill_rect(fb, x, y, d->thick, half + d->thick);
-	if (s & SEG_E) fill_rect(fb, x, y + half, d->thick, d->h - half);
-	if (s & SEG_B) fill_rect(fb, x + d->w - d->thick, y, d->thick, half + d->thick);
-	if (s & SEG_C) fill_rect(fb, x + d->w - d->thick, y + half, d->thick, d->h - half);
+	if (!g.pointed) {
+		int half = (d->h - d->thick) / 2;
+		if (s & SEG_A) fill_rect(fb, x, y, d->w, d->thick);
+		if (s & SEG_G) fill_rect(fb, x, y + half, d->w, d->thick);
+		if (s & SEG_D) fill_rect(fb, x, y + d->h - d->thick, d->w, d->thick);
+		if (s & SEG_F) fill_rect(fb, x, y, d->thick, half + d->thick);
+		if (s & SEG_E) fill_rect(fb, x, y + half, d->thick, d->h - half);
+		if (s & SEG_B) fill_rect(fb, x + d->w - d->thick, y, d->thick, half + d->thick);
+		if (s & SEG_C) fill_rect(fb, x + d->w - d->thick, y + half, d->thick, d->h - half);
+		return;
+	}
+	int t = d->thick;
+	// The center lines of the segments. Each segment ends a small gap before
+	// the point where it meets the next one.
+	int gap = t / 6 + 1;
+	int left = x + t / 2;
+	int right = x + d->w - t + t / 2;
+	int top = y + t / 2;
+	int middle = y + (d->h - t) / 2 + t / 2;
+	int bottom = y + d->h - t + t / 2;
+	if (s & SEG_A) draw_segment(fb, left + gap, top, right - gap, top, t);
+	if (s & SEG_G) draw_segment(fb, left + gap, middle, right - gap, middle, t);
+	if (s & SEG_D) draw_segment(fb, left + gap, bottom, right - gap, bottom, t);
+	if (s & SEG_F) draw_segment(fb, left, top + gap, left, middle - gap, t);
+	if (s & SEG_E) draw_segment(fb, left, middle + gap, left, bottom - gap, t);
+	if (s & SEG_B) draw_segment(fb, right, top + gap, right, middle - gap, t);
+	if (s & SEG_C) draw_segment(fb, right, middle + gap, right, bottom - gap, t);
 }
 
 static void draw_colon(uint32_t *fb, const digit_size_t *d, int x, int y) {
@@ -530,7 +569,8 @@ void draw_invert(uint32_t *fb) {
 	}
 }
 
-void draw_init(draw_layout_t layout, int rotation, bool has_title) {
+void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits) {
+	g.pointed = pointed_digits;
 	g.mirrored = layout == LAYOUT_FACE_MIRRORED || layout == LAYOUT_FACE_DIGITS_MIRRORED;
 	if (layout == LAYOUT_FACE_MIRRORED) {
 		layout = LAYOUT_FACE;
