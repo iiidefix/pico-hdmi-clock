@@ -28,6 +28,10 @@ void draw_init(draw_layout_t layout, int rotation, bool has_title);
 // unshifted position.
 void draw_shift(uint32_t minute);
 
+// Turns all clock hands by an extra fraction of a full turn, for the easter
+// egg at 12:34:56. 0 draws the hands normally.
+void draw_spin(float turns);
+
 // Clears the framebuffer to black.
 void draw_clear(uint32_t *fb);
 

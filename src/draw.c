@@ -114,11 +114,16 @@ static struct {
 	int title_y, time_y, date_y, zone_y, label_y; // the rows of landscape digital
 	int shift_step; // the thickest stroke of the digits and letters on screen
 	int shift_x, shift_y; // the pixel shift, on the screen after the rotation
+	float spin; // extra turns for all clock hands, see draw_spin()
 } g;
 
 // The pixel shift positions, in steps of g.shift_step. Each is one step from the
 // one before it. A full step moves a stroke off all the pixels it covered.
 static const int8_t shifts[9][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+
+void draw_spin(float turns) {
+	g.spin = turns;
+}
 
 void draw_shift(uint32_t minute) {
 	g.shift_x = shifts[minute % 9][0] * g.shift_step;
@@ -232,9 +237,9 @@ static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
 	if (hours < 0) {
 		return;
 	}
-	draw_ray(fb, ((hours % 12) + minutes / 60.0f + seconds / 3600.0f) / 12, 0, 0.50f, RING + 1);
-	draw_ray(fb, (minutes + seconds / 60.0f) / 60, 0, 0.78f, RING / 2 + 1);
-	draw_ray(fb, seconds / 60.0f, -0.12f, 0.86f, RING / 4);
+	draw_ray(fb, g.spin + ((hours % 12) + minutes / 60.0f + seconds / 3600.0f) / 12, 0, 0.50f, RING + 1);
+	draw_ray(fb, g.spin + (minutes + seconds / 60.0f) / 60, 0, 0.78f, RING / 2 + 1);
+	draw_ray(fb, g.spin + seconds / 60.0f, -0.12f, 0.86f, RING / 4);
 	draw_line(fb, g.face_cx, g.face_cy, g.face_cx, g.face_cy, RING + 3);
 }
 

@@ -130,6 +130,8 @@ int main(void) {
 	// The second that last flashed, and when its flash ends. 0: no flash on screen.
 	int64_t flashed_second = -1;
 	uint64_t flash_end_us = 0;
+	// Easter egg: true during 12:34:56, while the hands spin once around.
+	bool spinning = false;
 	timekeep_status_t shown_status = -1;
 #if TIME_FROM_GPS
 	char shown_label[80] = "";
@@ -187,7 +189,7 @@ int main(void) {
 		bool label_changed = false;
 #endif
 		bool flash_over = flash_end_us && now >= flash_end_us;
-		if (second != shown_second || status != shown_status || label_changed || flash_over) {
+		if (second != shown_second || status != shown_status || label_changed || flash_over || spinning) {
 			flash_end_us = 0;
 			uint32_t *fb = video_back_buffer();
 			draw_clear(fb);
@@ -197,6 +199,11 @@ int main(void) {
 				timekeep_local(second, tz_rule, &local);
 			}
 			draw_title(fb, config.title);
+			// Easter eggs: the hands spin once around during 12:34:56, redrawn each
+			// frame, and the label shows LEET during 13:37.
+			spinning = second >= 0 && local.tm_hour == 12 && local.tm_min == 34 && local.tm_sec == 56;
+			draw_spin(spinning ? frac_us / 1000000.0f : 0);
+			bool leet = second >= 0 && local.tm_hour == 13 && local.tm_min == 37;
 			draw_time(fb, local.tm_hour, local.tm_min, local.tm_sec);
 			if (second >= 0) {
 				draw_date(fb, local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
@@ -205,9 +212,9 @@ int main(void) {
 			}
 #if TIME_FROM_GPS
 			// Boards without Wi-Fi show the time source and the last GPS fix.
-			draw_label(fb, label);
+			draw_label(fb, leet ? "LEET" : label);
 #else
-			draw_label(fb, status_label(status));
+			draw_label(fb, leet ? "LEET" : status_label(status));
 #endif
 			draw_finish(fb);
 			// The screen flash: the whole picture inverted at the start of each
