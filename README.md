@@ -22,7 +22,7 @@ The menu entry "Clock layout" picks one of five layouts. These are `digital`, `f
 
 ![The face layout at 720p, with a title](docs/screenshot-analogue.png)
 
-![The face-digits layout at 720p, with a title](docs/screenshot-both.png)
+![The face-digits-mirrored layout at 720p, with a title](docs/screenshot-both.png)
 
 `face-mirrored` and `face-digits-mirrored` are `face` and `face-digits` with the clock face and the text swapped.
 
