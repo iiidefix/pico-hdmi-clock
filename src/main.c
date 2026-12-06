@@ -97,7 +97,7 @@ int main(void) {
 
 	stdio_init_all();
 	config_load();
-	draw_init(config.clock_layout < LAYOUT_COUNT ? config.clock_layout : LAYOUT_DIGITAL, config.rotation % 4, config.title[0] != 0, config.digit_style == 1);
+	draw_init(config.clock_layout < LAYOUT_COUNT ? config.clock_layout : LAYOUT_DIGITAL, config.rotation % 4, config.title[0] != 0, config.digit_style == 1, config.text_font < TEXT_FONT_COUNT ? config.text_font : TEXT_PIXEL);
 
 	menu_init(menu_get_utc, menu_set_utc);
 	video_claim_dma();

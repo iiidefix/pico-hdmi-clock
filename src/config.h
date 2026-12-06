@@ -29,6 +29,7 @@ typedef struct {
 	bool hpd; // switch the video off while HPD says no display is connected
 	uint8_t screen_flash; // an index into the screen flash intervals; 0: off
 	uint8_t digit_style; // 0: square segments, 1: pointed segments
+	uint8_t text_font; // a draw_text_font_t value; 0: the 5x7 pixel font
 	uint32_t crc;
 } config_t;
 

@@ -16,13 +16,22 @@ typedef enum {
 	LAYOUT_COUNT,
 } draw_layout_t;
 
+// The fonts of the text. All have the same size.
+typedef enum {
+	TEXT_PIXEL, // the 5x7 pixel font
+	TEXT_DOTS, // the 5x7 pixel font with a round dot for each pixel, like an LED matrix
+	TEXT_SMOOTH, // the stroke font, with round curves
+	TEXT_ITALIC, // the stroke font, slanted to the right
+	TEXT_FONT_COUNT,
+} draw_text_font_t;
+
 // Sets the layout and the rotation in quarter turns clockwise (0 to 3). At 1
 // and 3 the screen is in portrait: every layout stacks its parts instead of
 // placing them side by side. `has_title` makes room for the
 // title in the landscape digital layout. `pointed_digits` draws the segments
 // of the digits with pointed ends and small gaps, like an LED display, instead
-// of square bars.
-void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits);
+// of square bars. `text_font` picks the font of the text.
+void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits, draw_text_font_t text_font);
 
 // Moves everything drawn after this call. Each minute picks the next of 9
 // positions on a 3x3 grid. The step is the thickest stroke of the digits and

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "stroke_font.h"
 #include "video.h"
 
 #if VIDEO_720P
@@ -116,6 +117,7 @@ static struct {
 	int shift_x, shift_y; // the pixel shift, on the screen after the rotation
 	float spin; // extra turns for all clock hands, see draw_spin()
 	bool pointed; // digits with pointed segments; false: square bars
+	draw_text_font_t text_font;
 } g;
 
 // The pixel shift positions, in steps of g.shift_step. Each is one step from the
@@ -427,14 +429,60 @@ static void to_upper(char *text) {
 	}
 }
 
+// Draws a glyph of the stroke font (stroke_font.h) with a round pen as wide as
+// one pixel of the 5x7 font, so it fills the same cell. `slant` moves each point
+// to the right by that part of its height above the middle of the cell.
+static void draw_stroke_glyph(uint32_t *fb, int x, int y, int scale, float slant, char ch) {
+	for (size_t i = 0; i < sizeof stroke_glyphs / sizeof stroke_glyphs[0]; i++) {
+		if (stroke_glyphs[i].ch != ch) {
+			continue;
+		}
+		const int8_t *p = &stroke_points[2 * stroke_glyphs[i].start];
+		const int8_t *end = p + 2 * stroke_glyphs[i].count;
+		// The points are in tenths of a unit, and a unit is `scale` pixels. The
+		// pen center sits half a unit inside the cell.
+		float unit = scale / 10.0f;
+		float inset = scale / 2.0f;
+		bool in_stroke = false;
+		float last_x = 0, last_y = 0;
+		for (; p < end; p += 2) {
+			if (p[0] == STROKE_BREAK) {
+				in_stroke = false;
+				continue;
+			}
+			float px = x + inset + p[0] * unit + (30 - p[1]) * unit * slant;
+			float py = y + inset + p[1] * unit;
+			// The first point of a stroke draws a dot, the others a line from the
+			// point before.
+			draw_line(fb, in_stroke ? last_x : px, in_stroke ? last_y : py, px, py, scale / 2);
+			last_x = px;
+			last_y = py;
+			in_stroke = true;
+		}
+		return;
+	}
+}
+
 static void draw_glyph(uint32_t *fb, int x, int y, int scale, char ch) {
+	if (g.text_font == TEXT_SMOOTH || g.text_font == TEXT_ITALIC) {
+		draw_stroke_glyph(fb, x, y, scale, g.text_font == TEXT_ITALIC ? 0.2f : 0, ch);
+		return;
+	}
 	for (size_t i = 0; i < sizeof glyphs / sizeof glyphs[0]; i++) {
 		if (glyphs[i].ch != ch) {
 			continue;
 		}
 		for (int row = 0; row < GLYPH_H; row++) {
 			for (int col = 0; col < GLYPH_W; col++) {
-				if (glyphs[i].rows[row] & (0x10 >> col)) {
+				if (!(glyphs[i].rows[row] & (0x10 >> col))) {
+					continue;
+				}
+				if (g.text_font == TEXT_DOTS) {
+					// A dot 4/5 as wide as the pixel, with a gap around it.
+					float cx = x + col * scale + (scale - 1) / 2.0f;
+					float cy = y + row * scale + (scale - 1) / 2.0f;
+					draw_line(fb, cx, cy, cx, cy, scale * 2 / 5);
+				} else {
 					fill_rect(fb, x + col * scale, y + row * scale, scale, scale);
 				}
 			}
@@ -569,8 +617,9 @@ void draw_invert(uint32_t *fb) {
 	}
 }
 
-void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits) {
+void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits, draw_text_font_t text_font) {
 	g.pointed = pointed_digits;
+	g.text_font = text_font;
 	g.mirrored = layout == LAYOUT_FACE_MIRRORED || layout == LAYOUT_FACE_DIGITS_MIRRORED;
 	if (layout == LAYOUT_FACE_MIRRORED) {
 		layout = LAYOUT_FACE;

@@ -30,6 +30,10 @@ The menu entry "Digit style" picks the look of the seven-segment digits in every
 
 ![The digits in the square style above and in the pointed style below, rendered at 720p](docs/digit-styles.png)
 
+The menu entry "Text font" picks the font of the date, time zone, label and title: `pixel`, blocky 5x7 letters, `dots`, the 5x7 letters as round dots like an LED matrix, `smooth`, round strokes with clean curves and diagonals, or `italic`, the smooth strokes slanted to the right. All fonts have the same size, so the layouts stay the same:
+
+![The digital layout in the four text fonts: pixel, dots, smooth and italic, rendered at 720p and shown at half size](docs/text-fonts.png)
+
 The picture is grey on black, in one of three video modes:
 
 | Mode | Default on | Works with |
@@ -209,6 +213,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Blink LED | On: the board LED flashes for 0.1 s at the start of each second. Enter switches it on or off |
 | Clock layout | `digital`: big digits. `face`: a clock face with hands, followed by the date, time zone and status. `face-digits`: `face` with small digits above the date. `face-mirrored` and `face-digits-mirrored`: the same with the face and the text swapped. Enter picks the next layout |
 | Digit style | The look of the seven-segment digits. `square`: plain bars. `pointed`: bars with pointed ends and small gaps, like an LED display. Enter picks the next style |
+| Text font | The font of the date, time zone, label and title. `pixel`: blocky 5x7 letters. `dots`: the 5x7 letters as round dots, like an LED matrix. `smooth`: round strokes with clean curves and diagonals. `italic`: the smooth strokes, slanted to the right. All have the same size. Enter picks the next font |
 | Rotation | Turns the picture by 0, 90, 180 or 270 degrees clockwise, for a monitor on its side or upside down. At 90 and 270 degrees the face and the text stack instead of sitting side by side. Enter picks the next step |
 | Pixel shift | On: the picture moves once a minute, so LCD and OLED screens do not keep a ghost image (burn-in). Each move is the width of the thickest digit or letter stroke, for example 22 pixels for the big digits at 720p. See [Pixel shift](#pixel-shift). Enter switches it on or off |
 | Screen flash | `off`, or every 1, 5, 10, 15, 30 or 60 minutes. The picture then shows inverted, black on white, for 0.2 s at the start of each interval. The intervals count from the full hour in local time, so 15 minutes flashes at :00, :15, :30 and :45. Enter picks the next step |
