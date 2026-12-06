@@ -32,7 +32,7 @@ typedef struct {
 	char dns[16]; // empty: no DNS server
 	bool hpd; // switch the video off while HPD says no display is connected
 	uint8_t screen_flash; // an index into the screen flash intervals; 0: off
-	uint8_t digit_style; // 0: square segments, 1: pointed segments
+	uint8_t digit_style; // a draw_digit_style_t value; 0: square segments
 	uint8_t text_font; // a draw_text_font_t value; 0: the 5x7 pixel font
 	uint8_t fg_colour; // an index into the foreground colours; 0: grey
 	uint32_t crc;

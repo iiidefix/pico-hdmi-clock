@@ -30,9 +30,9 @@ The menu entry "Face style" picks the look of the clock face: `classic`, `number
 
 ![The face layout in the four face styles: classic, numbers, station and minimal, rendered at 720p and shown at half size](docs/face-styles.png)
 
-The menu entry "Digit style" picks the look of the seven-segment digits in every layout: `square` bars, or `pointed` bars with small gaps, like an LED display:
+The menu entry "Digit style" picks the look of the digits in every layout: seven segments as `square` bars, seven segments as `soft` bars with round ends and corners, seven segments as `pointed` bars with small gaps, like an LED display, or `rounded` curved numerals:
 
-![The digits in the square style above and in the pointed style below, rendered at 720p](docs/digit-styles.png)
+![The digits in the four digit styles: square, soft, pointed and rounded, rendered at 720p and shown at half size](docs/digit-styles.png)
 
 The menu entry "Text font" picks the font of the date, time zone, label and title: `pixel`, blocky 5x7 letters, `dots`, the 5x7 letters as round dots like an LED matrix, `smooth`, round strokes with clean curves and diagonals, or `italic`, the smooth strokes slanted to the right. All fonts have the same size, so the layouts stay the same:
 
@@ -225,7 +225,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Blink LED | On: the board LED flashes for 0.1 s at the start of each second. Enter switches it on or off |
 | Clock layout | `digital`: big digits. `face`: a clock face with hands, followed by the date, time zone and status. `face-digits`: `face` with small digits above the date. `face-mirrored` and `face-digits-mirrored`: the same with the face and the text swapped. Enter picks the next layout |
 | Face style | The look of the clock face in the face layouts. `classic`: hour and minute marks. `numbers`: the numbers 1 to 12. `station`: flat bars and hands, with a disc on the second hand, like a railway clock. `minimal`: only a dot for each hour. Enter picks the next style |
-| Digit style | The look of the seven-segment digits. `square`: plain bars. `pointed`: bars with pointed ends and small gaps, like an LED display. Enter picks the next style |
+| Digit style | The look of the digits. `square`: seven plain bars. `soft`: the square bars with round ends and corners. `pointed`: seven bars with pointed ends and small gaps, like an LED display. `rounded`: curved numerals drawn with a round pen, like the `smooth` text font. Enter picks the next style |
 | Text font | The font of the date, time zone, label and title. `pixel`: blocky 5x7 letters. `dots`: the 5x7 letters as round dots, like an LED matrix. `smooth`: round strokes with clean curves and diagonals. `italic`: the smooth strokes, slanted to the right. All have the same size. Enter picks the next font |
 | Colour | The colour of the lit pixels: `grey` (default), `red`, `green`, `blue`, `yellow`, `cyan`, `magenta` or `black`. All colours are at half brightness. Enter picks the next colour |
 | Background | The colour of the dark pixels: `black` (default), `grey`, `red`, `green`, `blue`, `yellow`, `cyan` or `magenta`. Enter picks the next colour |

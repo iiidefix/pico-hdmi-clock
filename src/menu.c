@@ -36,7 +36,7 @@ typedef struct {
 
 static const char *const layout_names[LAYOUT_COUNT] = {"digital", "face", "face-digits", "face-mirrored", "face-digits-mirrored"};
 static const char *const screen_flash_names[SCREEN_FLASH_COUNT] = {"off", "1 minute", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "60 minutes"};
-static const char *const digit_style_names[] = {"square", "pointed"};
+static const char *const digit_style_names[DIGIT_STYLE_COUNT] = {"square", "soft", "pointed", "rounded"};
 static const char *const text_font_names[TEXT_FONT_COUNT] = {"pixel", "dots", "smooth", "italic"};
 static const char *const fg_colour_names[FG_COLOUR_COUNT] = {"grey", "red", "green", "blue", "yellow", "cyan", "magenta", "black"};
 static const char *const bg_colour_names[BG_COLOUR_COUNT] = {"black", "grey", "red", "green", "blue", "yellow", "cyan", "magenta"};
@@ -119,7 +119,7 @@ static const field_t fields[] = {
 	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true, .key = "blink_led"},
 	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT, .key = "layout"},
 	{"Face style", .offset = offsetof(config_t, face_style), .choices = face_style_names, .choice_count = FACE_STYLE_COUNT, .key = "face_style"},
-	{"Digit style", .offset = offsetof(config_t, digit_style), .choices = digit_style_names, .choice_count = 2, .key = "digit_style"},
+	{"Digit style", .offset = offsetof(config_t, digit_style), .choices = digit_style_names, .choice_count = DIGIT_STYLE_COUNT, .key = "digit_style"},
 	{"Text font", .offset = offsetof(config_t, text_font), .choices = text_font_names, .choice_count = TEXT_FONT_COUNT, .key = "text_font"},
 	{"Colour", .offset = offsetof(config_t, fg_colour), .choices = fg_colour_names, .choice_count = FG_COLOUR_COUNT, .key = "colour"},
 	{"Background", .offset = offsetof(config_t, bg_colour), .choices = bg_colour_names, .choice_count = BG_COLOUR_COUNT, .key = "background"},

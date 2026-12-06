@@ -118,7 +118,7 @@ static struct {
 	int shift_step; // the thickest stroke of the digits and letters on screen
 	int shift_x, shift_y; // the pixel shift, on the screen after the rotation
 	float spin; // extra turns for all clock hands, see draw_spin()
-	bool pointed; // digits with pointed segments; false: square bars
+	draw_digit_style_t digit_style;
 	draw_text_font_t text_font;
 	draw_face_style_t face_style;
 } g;
@@ -223,6 +223,7 @@ static void draw_ray(uint32_t *fb, float turns, float from, float to, int radius
 }
 
 static void draw_text_at(uint32_t *fb, int cx, int y, int scale, const char *text, int len);
+static void draw_strokes(uint32_t *fb, char ch, float x, float y, float unit_x, float unit_y, float slant, int radius);
 
 // Draws a bar with flat ends from the face center outward, like draw_ray().
 // `half_width` is in pixels.
@@ -342,8 +343,15 @@ static void draw_segment(uint32_t *fb, int x0, int y0, int x1, int y1, int thick
 
 static void draw_digit(uint32_t *fb, const digit_size_t *d, int x, int y, int digit) {
 	// A negative digit is a dash.
+	if (g.digit_style == DIGITS_ROUNDED) {
+		// The glyph of the stroke font, stretched to fill the digit, with a pen
+		// as wide as the segments.
+		int t = d->thick;
+		draw_strokes(fb, digit < 0 ? '-' : (char)('0' + digit), x + t / 2.0f, y + t / 2.0f, (d->w - t) / 400.0f, (d->h - t) / 600.0f, 0, t / 2);
+		return;
+	}
 	uint8_t s = digit < 0 ? SEG_G : digit_segments[digit];
-	if (!g.pointed) {
+	if (g.digit_style == DIGITS_SQUARE) {
 		int half = (d->h - d->thick) / 2;
 		if (s & SEG_A) fill_rect(fb, x, y, d->w, d->thick);
 		if (s & SEG_G) fill_rect(fb, x, y + half, d->w, d->thick);
@@ -355,14 +363,26 @@ static void draw_digit(uint32_t *fb, const digit_size_t *d, int x, int y, int di
 		return;
 	}
 	int t = d->thick;
-	// The center lines of the segments. Each segment ends a small gap before
-	// the point where it meets the next one.
-	int gap = t / 6 + 1;
+	// The center lines of the segments.
 	int left = x + t / 2;
 	int right = x + d->w - t + t / 2;
 	int top = y + t / 2;
 	int middle = y + (d->h - t) / 2 + t / 2;
 	int bottom = y + d->h - t + t / 2;
+	if (g.digit_style == DIGITS_SOFT) {
+		// The square bars, drawn with a round pen: round ends and corners.
+		if (s & SEG_A) draw_line(fb, left, top, right, top, t / 2);
+		if (s & SEG_G) draw_line(fb, left, middle, right, middle, t / 2);
+		if (s & SEG_D) draw_line(fb, left, bottom, right, bottom, t / 2);
+		if (s & SEG_F) draw_line(fb, left, top, left, middle, t / 2);
+		if (s & SEG_E) draw_line(fb, left, middle, left, bottom, t / 2);
+		if (s & SEG_B) draw_line(fb, right, top, right, middle, t / 2);
+		if (s & SEG_C) draw_line(fb, right, middle, right, bottom, t / 2);
+		return;
+	}
+	// Each pointed segment ends a small gap before the point where it meets the
+	// next one.
+	int gap = t / 6 + 1;
 	if (s & SEG_A) draw_segment(fb, left + gap, top, right - gap, top, t);
 	if (s & SEG_G) draw_segment(fb, left + gap, middle, right - gap, middle, t);
 	if (s & SEG_D) draw_segment(fb, left + gap, bottom, right - gap, bottom, t);
@@ -374,6 +394,12 @@ static void draw_digit(uint32_t *fb, const digit_size_t *d, int x, int y, int di
 
 static void draw_colon(uint32_t *fb, const digit_size_t *d, int x, int y) {
 	int dot = d->colon_w / 2;
+	if (g.digit_style == DIGITS_ROUNDED || g.digit_style == DIGITS_SOFT) {
+		// Round dots.
+		draw_line(fb, x + d->colon_w / 2, y + d->h / 4, x + d->colon_w / 2, y + d->h / 4, dot / 2);
+		draw_line(fb, x + d->colon_w / 2, y + d->h * 3 / 4, x + d->colon_w / 2, y + d->h * 3 / 4, dot / 2);
+		return;
+	}
 	int cx = x + (d->colon_w - dot) / 2;
 	fill_rect(fb, cx, y + d->h / 4 - dot / 2, dot, dot);
 	fill_rect(fb, cx, y + d->h * 3 / 4 - dot / 2, dot, dot);
@@ -528,20 +554,17 @@ static int text_width(int len, int scale) {
 	return len * (GLYPH_W + 1) * scale - scale;
 }
 
-// Draws a glyph of the stroke font (stroke_font.h) with a round pen as wide as
-// one pixel of the 5x7 font, so it fills the same cell. `slant` moves each point
-// to the right by that part of its height above the middle of the cell.
-static void draw_stroke_glyph(uint32_t *fb, int x, int y, int scale, float slant, char ch) {
+// Draws a glyph of the stroke font (stroke_font.h) with a round pen of the
+// given radius. (x, y) is where the point (0, 0) goes, and a hundredth of a unit
+// is `unit_x` pixels to the right and `unit_y` pixels down. `slant` moves each
+// point to the right by that part of its height above the middle of the cell.
+static void draw_strokes(uint32_t *fb, char ch, float x, float y, float unit_x, float unit_y, float slant, int radius) {
 	for (size_t i = 0; i < sizeof stroke_glyphs / sizeof stroke_glyphs[0]; i++) {
 		if (stroke_glyphs[i].ch != ch) {
 			continue;
 		}
-		const int8_t *p = &stroke_points[2 * stroke_glyphs[i].start];
-		const int8_t *end = p + 2 * stroke_glyphs[i].count;
-		// The points are in tenths of a unit, and a unit is `scale` pixels. The
-		// pen center sits half a unit inside the cell.
-		float unit = scale / 10.0f;
-		float inset = scale / 2.0f;
+		const int16_t *p = &stroke_points[2 * stroke_glyphs[i].start];
+		const int16_t *end = p + 2 * stroke_glyphs[i].count;
 		bool in_stroke = false;
 		float last_x = 0, last_y = 0;
 		for (; p < end; p += 2) {
@@ -549,17 +572,24 @@ static void draw_stroke_glyph(uint32_t *fb, int x, int y, int scale, float slant
 				in_stroke = false;
 				continue;
 			}
-			float px = x + inset + p[0] * unit + (30 - p[1]) * unit * slant;
-			float py = y + inset + p[1] * unit;
+			float px = x + p[0] * unit_x + (300 - p[1]) * unit_y * slant;
+			float py = y + p[1] * unit_y;
 			// The first point of a stroke draws a dot, the others a line from the
 			// point before.
-			draw_line(fb, in_stroke ? last_x : px, in_stroke ? last_y : py, px, py, scale / 2);
+			draw_line(fb, in_stroke ? last_x : px, in_stroke ? last_y : py, px, py, radius);
 			last_x = px;
 			last_y = py;
 			in_stroke = true;
 		}
 		return;
 	}
+}
+
+// Draws a glyph of the stroke font with a round pen as wide as one pixel of the
+// 5x7 font, so it fills the same cell. The points are in hundredths of a unit, and
+// a unit is `scale` pixels. The pen center sits half a unit inside the cell.
+static void draw_stroke_glyph(uint32_t *fb, int x, int y, int scale, float slant, char ch) {
+	draw_strokes(fb, ch, x + scale / 2.0f, y + scale / 2.0f, scale / 100.0f, scale / 100.0f, slant, scale / 2);
 }
 
 static void draw_glyph(uint32_t *fb, int x, int y, int scale, char ch) {
@@ -712,9 +742,9 @@ void draw_invert(uint32_t *fb) {
 	}
 }
 
-void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits, draw_text_font_t text_font, draw_face_style_t face_style) {
+void draw_init(draw_layout_t layout, int rotation, bool has_title, draw_digit_style_t digit_style, draw_text_font_t text_font, draw_face_style_t face_style) {
 	g.face_style = face_style;
-	g.pointed = pointed_digits;
+	g.digit_style = digit_style;
 	g.text_font = text_font;
 	g.mirrored = layout == LAYOUT_FACE_MIRRORED || layout == LAYOUT_FACE_DIGITS_MIRRORED;
 	if (layout == LAYOUT_FACE_MIRRORED) {

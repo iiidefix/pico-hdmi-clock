@@ -25,6 +25,15 @@ typedef enum {
 	FACE_STYLE_COUNT,
 } draw_face_style_t;
 
+// The looks of the digits.
+typedef enum {
+	DIGITS_SQUARE, // seven segments as plain bars
+	DIGITS_SOFT, // the square bars with round ends and corners
+	DIGITS_POINTED, // seven segments with pointed ends and small gaps, like an LED display
+	DIGITS_ROUNDED, // curved numerals drawn with a round pen, like the smooth text font
+	DIGIT_STYLE_COUNT,
+} draw_digit_style_t;
+
 // The fonts of the text. All have the same size.
 typedef enum {
 	TEXT_PIXEL, // the 5x7 pixel font
@@ -37,11 +46,10 @@ typedef enum {
 // Sets the layout and the rotation in quarter turns clockwise (0 to 3). At 1
 // and 3 the screen is in portrait: every layout stacks its parts instead of
 // placing them side by side. `has_title` makes room for the
-// title in the landscape digital layout. `pointed_digits` draws the segments
-// of the digits with pointed ends and small gaps, like an LED display, instead
-// of square bars. `text_font` picks the font of the text. `face_style` picks
-// the look of the clock face.
-void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits, draw_text_font_t text_font, draw_face_style_t face_style);
+// title in the landscape digital layout. `digit_style` picks the look of the
+// digits. `text_font` picks the font of the text. `face_style` picks the look
+// of the clock face.
+void draw_init(draw_layout_t layout, int rotation, bool has_title, draw_digit_style_t digit_style, draw_text_font_t text_font, draw_face_style_t face_style);
 
 // Moves everything drawn after this call. Each minute picks the next of 9
 // positions on a 3x3 grid. The step is the thickest stroke of the digits and

@@ -152,14 +152,6 @@ def crop(rows, x0, x1):
 	return out
 
 
-def stacked(frames, margin):
-	"""The frames one above the other, each cut to the rows with content plus a margin."""
-	first, last = content_rows(*frames)
-	h = frames[0][1]
-	top, bottom = max(0, first - margin), min(h, last + 1 + margin)
-	return [row for f in frames for row in f[2][top:bottom]]
-
-
 def centered(frame, margin):
 	"""The frame cut to its content plus a margin: centered on the screen from
 	left to right, so the lines sit as on the display, with the same margin
@@ -177,7 +169,8 @@ def main():
 		write_png("docs/screenshot.png", *centered(render(exe, time="15:57:47", date="2026-12-03"), 60))
 		for name, layout in (("digital", DIGITAL), ("analogue", FACE), ("both", FACE_DIGITS_MIRRORED)):
 			write_png("docs/screenshot-%s.png" % name, render(exe, layout, title="Test Room 1")[2])
-		write_png("docs/digit-styles.png", stacked([render(exe, digits=d, title=t, time="12:47:38", date="-") for d, t in ((0, "SQUARE"), (1, "POINTED"))], 40))
+		tiles = [(render(exe, digits=d, title=t, time="12:47:38", date="-"), "grey", "black") for d, t in ((0, "SQUARE"), (1, "SOFT"), (2, "POINTED"), (3, "ROUNDED"))]
+		write_rgb_png("docs/digit-styles.png", *colour_grid(tiles, 2))
 		tiles = [(render(exe, FACE_DIGITS, title="%s on %s" % (fg, bg)), fg, bg) for fg, bg in (("yellow", "blue"), ("green", "black"), ("black", "cyan"), ("magenta", "black"))]
 		write_rgb_png("docs/colours.png", *colour_grid(tiles, 2))
 		write_palette_svg("docs/colour-palette.svg")
