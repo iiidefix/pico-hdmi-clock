@@ -7,13 +7,13 @@ A digital clock on an HDMI monitor, driven by an RP2350 board. It runs on two bo
 | Raspberry Pi Pico 2 W | NTP (Network Time Protocol) over Wi-Fi | Adafruit DVI Sock |
 | Adafruit Feather RP2350 | GPS and a battery-backed RTC (real-time clock), or set by hand | 22-pin FPC to DVI adapter |
 
-![The clock at 720p on a Blackmagic ATEM Mini Pro, time zone Europe/Berlin](docs/screenshot.png)
+![The digital layout at 720p, time zone Europe/Berlin](docs/screenshot.png)
 
 The screen shows:
 
 - the time as `HH:MM:SS` (24-hour),
 - the date in ISO 8601 order, with a dot at mid height between the parts: `YYYY·MM·DD`,
-- the time zone and its offset from UTC, for example `EUROPE/BERLIN  UTC+01:00`,
+- the time zone and its offset from UTC, for example `Europe/Berlin  UTC+01:00`,
 - a status label: on the Pico 2 W when the time is not fresh, on the Feather the time source.
 
 The menu entry "Clock layout" picks one of five layouts. These are `digital`, `face` and `face-digits`:
@@ -218,7 +218,7 @@ If the link stays down for a minute, the Pico switches the video output off for 
 | Pixel shift | On: the picture moves once a minute, so LCD and OLED screens do not keep a ghost image (burn-in). Each move is the width of the thickest digit or letter stroke, for example 22 pixels for the big digits at 720p. See [Pixel shift](#pixel-shift). Enter switches it on or off |
 | Screen flash | `off`, or every 1, 5, 10, 15, 30 or 60 minutes. The picture then shows inverted, black on white, for 0.2 s at the start of each interval. The intervals count from the full hour in local time, so 15 minutes flashes at :00, :15, :30 and :45. Enter picks the next step |
 | Display detect | On: the video output goes off while no display is connected, read from the HDMI hot plug detect (HPD) line on GPIO11. The Feather's adapter has this wiring built in, so it is on by default there. The Pico 2 W needs [extra wiring](#optional-display-detect), so it is off by default. Enter switches it on or off |
-| Title | Up to 32 characters, shown above the time. Lowercase letters show as capitals. The screen knows the letters A to Z, the digits and `- / _ + :`; other characters show as a gap. Empty: no title |
+| Title | Up to 32 characters, shown above the time. The screen knows the letters A to Z and a to z, the digits and `- / _ + :`; other characters show as a gap. The tails of g, j, p, q and y reach a little below the line. Empty: no title |
 | Date and time | Sets the clock by hand |
 | Save and reboot | Saves the settings and restarts the clock |
 | Quit without saving | Drops the changes |

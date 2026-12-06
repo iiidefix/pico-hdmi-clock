@@ -47,8 +47,8 @@ void draw_spin(float turns);
 void draw_clear(uint32_t *fb);
 
 // Draws a title at the top of the screen, or as the first block of the column.
-// Call it before draw_time(). Lowercase letters show as capitals. Characters
-// without a glyph show as a gap. An empty title draws nothing.
+// Call it before draw_time(). Characters without a glyph show as a gap. An
+// empty title draws nothing.
 void draw_title(uint32_t *fb, const char *text);
 
 // Draws HH:MM:SS in large seven-segment digits, centered on the screen.
@@ -61,7 +61,7 @@ void draw_time(uint32_t *fb, int hours, int minutes, int seconds);
 void draw_date(uint32_t *fb, int year, int month, int day);
 
 // Draws the time zone below the date: the zone name and the offset from UTC in
-// ISO 8601 form, for example "EUROPE/BERLIN  UTC+01:00". Pass NULL as the name
+// ISO 8601 form, for example "Europe/Berlin  UTC+01:00". Pass NULL as the name
 // for a custom rule. Then only the offset shows.
 void draw_zone(uint32_t *fb, const char *name, int offset_min);
 
