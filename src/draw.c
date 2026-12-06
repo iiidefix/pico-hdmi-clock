@@ -230,8 +230,12 @@ static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
 		}
 	}
 	for (int i = 0; i < 60; i++) {
-		if (i % 5 == 0) {
+		if (i % 15 == 0) {
+			// 12, 3, 6 and 9 o'clock: long marks.
 			draw_ray(fb, i / 60.0f, 0.80f, 0.93f, RING / 2 + 1);
+		} else if (i % 5 == 0) {
+			// The other hours: shorter marks.
+			draw_ray(fb, i / 60.0f, 0.86f, 0.93f, RING / 2 + 1);
 		} else {
 			draw_ray(fb, i / 60.0f, 0.90f, 0.93f, RING / 4);
 		}
