@@ -519,6 +519,12 @@ void draw_finish(uint32_t *fb) {
 	column_count = 0;
 }
 
+void draw_invert(uint32_t *fb) {
+	for (int i = 0; i < VIDEO_HEIGHT * VIDEO_WORDS_PER_LINE; i++) {
+		fb[i] = ~fb[i];
+	}
+}
+
 void draw_init(draw_layout_t layout, int rotation, bool has_title) {
 	g.mirrored = layout == LAYOUT_FACE_MIRRORED || layout == LAYOUT_FACE_DIGITS_MIRRORED;
 	if (layout == LAYOUT_FACE_MIRRORED) {

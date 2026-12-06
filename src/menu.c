@@ -35,6 +35,7 @@ typedef struct {
 } field_t;
 
 static const char *const layout_names[LAYOUT_COUNT] = {"digital", "face", "face-digits", "face-mirrored", "face-digits-mirrored"};
+static const char *const screen_flash_names[SCREEN_FLASH_COUNT] = {"off", "1 minute", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "60 minutes"};
 static const char *const rotation_names[] = {"0 degrees", "90 degrees clockwise", "180 degrees", "270 degrees clockwise"};
 
 #if !TIME_FROM_GPS
@@ -114,6 +115,7 @@ static const field_t fields[] = {
 	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT, .key = "layout"},
 	{"Rotation", .offset = offsetof(config_t, rotation), .choices = rotation_names, .choice_count = 4, .key = "rotation"},
 	{"Pixel shift", .offset = offsetof(config_t, pixel_shift), .is_switch = true, .key = "pixel_shift"},
+	{"Screen flash", .offset = offsetof(config_t, screen_flash), .choices = screen_flash_names, .choice_count = SCREEN_FLASH_COUNT, .key = "screen_flash"},
 	{"Display detect", .offset = offsetof(config_t, hpd), .is_switch = true, .key = "hpd"},
 	{"Title", .offset = offsetof(config_t, title), .size = sizeof((config_t *)0)->title, .min = 1, .optional = true, .unit = "", .key = "title"},
 };

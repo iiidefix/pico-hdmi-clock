@@ -27,8 +27,12 @@ typedef struct {
 	char gateway[16];
 	char dns[16]; // empty: no DNS server
 	bool hpd; // switch the video off while HPD says no display is connected
+	uint8_t screen_flash; // an index into the screen flash intervals; 0: off
 	uint32_t crc;
 } config_t;
+
+// The screen flash intervals: off, then 1, 5, 10, 15, 30 and 60 minutes.
+#define SCREEN_FLASH_COUNT 7
 
 // The settings in use. config_load() fills them.
 extern config_t config;

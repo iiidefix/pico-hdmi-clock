@@ -54,6 +54,10 @@ void draw_zone(uint32_t *fb, const char *name, int offset_min);
 // letters of the status texts.
 void draw_label(uint32_t *fb, const char *text);
 
+// Turns every pixel to its opposite, so the picture shows black on white. Call
+// it after draw_finish().
+void draw_invert(uint32_t *fb);
+
 // Places the column of the face layouts. The draw_ functions above
 // only collect its blocks. Call it after them, before video_present().
 void draw_finish(uint32_t *fb);

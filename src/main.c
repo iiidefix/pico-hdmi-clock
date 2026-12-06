@@ -33,6 +33,11 @@ static timekeep_t clock_state;
 // off without a display. On the Feather the video jams the GPS.
 #define HPD_PIN 11
 #define HPD_DEBOUNCE_US 200000
+
+// The screen flash intervals in minutes, in the order of the menu choices.
+static const uint8_t screen_flash_minutes[SCREEN_FLASH_COUNT] = {0, 1, 5, 10, 15, 30, 60};
+// How long the screen flash lasts.
+#define SCREEN_FLASH_US 200000
 static bool led_ok;
 
 // On the Pico 2 W the LED hangs off the Wi-Fi chip, so it works only after
@@ -122,6 +127,9 @@ int main(void) {
 	uint64_t hpd_stable_us = 0;
 
 	int64_t shown_second = -2;
+	// The second that last flashed, and when its flash ends. 0: no flash on screen.
+	int64_t flashed_second = -1;
+	uint64_t flash_end_us = 0;
 	timekeep_status_t shown_status = -1;
 #if TIME_FROM_GPS
 	char shown_label[80] = "";
@@ -178,7 +186,9 @@ int main(void) {
 #else
 		bool label_changed = false;
 #endif
-		if (second != shown_second || status != shown_status || label_changed) {
+		bool flash_over = flash_end_us && now >= flash_end_us;
+		if (second != shown_second || status != shown_status || label_changed || flash_over) {
+			flash_end_us = 0;
 			uint32_t *fb = video_back_buffer();
 			draw_clear(fb);
 			draw_shift(config.pixel_shift ? (uint32_t)(now / 60000000) : 0);
@@ -200,6 +210,15 @@ int main(void) {
 			draw_label(fb, status_label(status));
 #endif
 			draw_finish(fb);
+			// The screen flash: the whole picture inverted at the start of each
+			// interval, counted from the full hour. A redraw after SCREEN_FLASH_US
+			// ends it, and the same second does not flash again.
+			int flash_min = config.screen_flash < SCREEN_FLASH_COUNT ? screen_flash_minutes[config.screen_flash] : 0;
+			if (flash_min && second >= 0 && second != flashed_second && local.tm_sec == 0 && local.tm_min % flash_min == 0) {
+				draw_invert(fb);
+				flashed_second = second;
+				flash_end_us = now + SCREEN_FLASH_US;
+			}
 			video_present();
 
 			if (status != shown_status) {
