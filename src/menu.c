@@ -40,6 +40,7 @@ static const char *const digit_style_names[] = {"square", "pointed"};
 static const char *const text_font_names[TEXT_FONT_COUNT] = {"pixel", "dots", "smooth", "italic"};
 static const char *const fg_colour_names[FG_COLOUR_COUNT] = {"grey", "red", "green", "blue", "yellow", "cyan", "magenta", "black"};
 static const char *const bg_colour_names[BG_COLOUR_COUNT] = {"black", "grey", "red", "green", "blue", "yellow", "cyan", "magenta"};
+static const char *const face_style_names[FACE_STYLE_COUNT] = {"classic", "numbers", "station", "minimal"};
 static const char *const rotation_names[] = {"0 degrees", "90 degrees clockwise", "180 degrees", "270 degrees clockwise"};
 
 #if !TIME_FROM_GPS
@@ -117,6 +118,7 @@ static const field_t fields[] = {
 #endif
 	{"Blink LED", .offset = offsetof(config_t, blink_led), .is_switch = true, .key = "blink_led"},
 	{"Clock layout", .offset = offsetof(config_t, clock_layout), .choices = layout_names, .choice_count = LAYOUT_COUNT, .key = "layout"},
+	{"Face style", .offset = offsetof(config_t, face_style), .choices = face_style_names, .choice_count = FACE_STYLE_COUNT, .key = "face_style"},
 	{"Digit style", .offset = offsetof(config_t, digit_style), .choices = digit_style_names, .choice_count = 2, .key = "digit_style"},
 	{"Text font", .offset = offsetof(config_t, text_font), .choices = text_font_names, .choice_count = TEXT_FONT_COUNT, .key = "text_font"},
 	{"Colour", .offset = offsetof(config_t, fg_colour), .choices = fg_colour_names, .choice_count = FG_COLOUR_COUNT, .key = "colour"},

@@ -13,9 +13,10 @@ typedef struct {
 	char password[64];
 	char ntp_server[64];
 	char tz_rule[48]; // a zone name from zones.c, or a custom POSIX rule
-	// Here, not at the end: this byte was padding, so older saved settings stay
-	// valid and read 0 (black).
+	// Here, not at the end: these bytes were padding, so older saved settings
+	// stay valid and read 0.
 	uint8_t bg_colour; // an index into the background colours; 0: black
+	uint8_t face_style; // a draw_face_style_t value; 0: classic
 	uint32_t resync_interval_s;
 	uint32_t max_sync_age_s;
 	bool blink_led; // flash the board LED at the start of each second

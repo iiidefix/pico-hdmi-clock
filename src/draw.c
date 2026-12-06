@@ -38,6 +38,7 @@
 // the largest text scales in the column.
 #if VIDEO_720P
 #define FACE_R 320
+#define FACE_NUM_SCALE 5 // the text scale of the numbers on the face
 #define FACE_MARGIN 40
 #define RING 6
 #define COLUMN_X 700
@@ -47,6 +48,7 @@
 #define BLOCK_GAP 44
 #elif VIDEO_800X480
 #define FACE_R 200
+#define FACE_NUM_SCALE 3
 #define FACE_MARGIN 30
 #define RING 4
 #define COLUMN_X 450
@@ -56,6 +58,7 @@
 #define BLOCK_GAP 28
 #else
 #define FACE_R 190
+#define FACE_NUM_SCALE 3
 #define FACE_MARGIN 20
 #define RING 4
 #define COLUMN_X 404
@@ -117,6 +120,7 @@ static struct {
 	float spin; // extra turns for all clock hands, see draw_spin()
 	bool pointed; // digits with pointed segments; false: square bars
 	draw_text_font_t text_font;
+	draw_face_style_t face_style;
 } g;
 
 // The pixel shift positions, in steps of g.shift_step. Each is one step from the
@@ -218,9 +222,47 @@ static void draw_ray(uint32_t *fb, float turns, float from, float to, int radius
 	draw_line(fb, g.face_cx + sx * from, g.face_cy + sy * from, g.face_cx + sx * to, g.face_cy + sy * to, radius);
 }
 
-// Draws the analogue clock face with its ring and marks. Draws the hands only if
-// `hours` is not negative.
-static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
+static void draw_text_at(uint32_t *fb, int cx, int y, int scale, const char *text, int len);
+
+// Draws a bar with flat ends from the face center outward, like draw_ray().
+// `half_width` is in pixels.
+static void draw_bar(uint32_t *fb, float turns, float from, float to, float half_width) {
+	float dx = sinf(turns * 2 * (float)M_PI);
+	float dy = -cosf(turns * 2 * (float)M_PI);
+	// Half-pixel steps along and across the bar leave no gaps at any angle.
+	for (float a = from * FACE_R; a <= to * FACE_R; a += 0.5f) {
+		for (float b = -half_width; b <= half_width; b += 0.5f) {
+			set_pixel(fb, (int)lroundf(g.face_cx + dx * a - dy * b), (int)lroundf(g.face_cy + dy * a + dx * b));
+		}
+	}
+}
+
+// The hands of the station style: broad flat bars, and a thin second hand
+// with a disc near its tip.
+static void draw_station_hands(uint32_t *fb, float hour, float minute, float second) {
+	draw_bar(fb, g.spin + hour, -0.20f, 0.62f, FACE_R * 0.045f);
+	draw_bar(fb, g.spin + minute, -0.20f, 0.88f, FACE_R * 0.035f);
+	draw_bar(fb, g.spin + second, -0.30f, 0.62f, FACE_R * 0.01f + 1);
+	float t = (g.spin + second) * 2 * (float)M_PI;
+	draw_line(fb, g.face_cx + sinf(t) * FACE_R * 0.62f, g.face_cy - cosf(t) * FACE_R * 0.62f, g.face_cx + sinf(t) * FACE_R * 0.62f, g.face_cy - cosf(t) * FACE_R * 0.62f, FACE_R / 12);
+}
+
+// Draws the 1 to 12 around the dial, centered on a circle inside the minute
+// marks.
+static void draw_face_numbers(uint32_t *fb) {
+	int scale = FACE_NUM_SCALE;
+	for (int hour = 1; hour <= 12; hour++) {
+		char text[3];
+		int len = snprintf(text, sizeof text, "%d", hour);
+		float t = hour / 12.0f * 2 * (float)M_PI;
+		int cx = g.face_cx + (int)lroundf(sinf(t) * FACE_R * 0.74f);
+		int cy = g.face_cy - (int)lroundf(cosf(t) * FACE_R * 0.74f);
+		draw_text_at(fb, cx, cy - 7 * scale / 2, scale, text, len); // 7: the glyph height
+	}
+}
+
+// Draws the ring around the face.
+static void draw_ring(uint32_t *fb) {
 	for (int dy = -FACE_R; dy <= FACE_R; dy++) {
 		for (int dx = -FACE_R; dx <= FACE_R; dx++) {
 			int d2 = dx * dx + dy * dy;
@@ -229,23 +271,53 @@ static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
 			}
 		}
 	}
-	for (int i = 0; i < 60; i++) {
-		if (i % 15 == 0) {
+}
+
+// Draws the analogue clock face in the face style. Draws the hands only if
+// `hours` is not negative.
+static void draw_face(uint32_t *fb, int hours, int minutes, int seconds) {
+	if (g.face_style == FACE_MINIMAL) {
+		// Only a dot for each hour.
+		for (int i = 0; i < 12; i++) {
+			draw_ray(fb, i / 12.0f, 0.90f, 0.90f, RING + 1);
+		}
+	} else {
+		draw_ring(fb);
+	}
+	for (int i = 0; i < 60 && g.face_style != FACE_MINIMAL; i++) {
+		if (g.face_style == FACE_STATION) {
+			// Flat bars: long and broad for the hours, short and thin for the minutes.
+			if (i % 5 == 0) {
+				draw_bar(fb, i / 60.0f, 0.72f, 0.93f, FACE_R * 0.03f);
+			} else {
+				draw_bar(fb, i / 60.0f, 0.88f, 0.93f, FACE_R * 0.008f + 0.5f);
+			}
+		} else if (g.face_style == FACE_NUMBERS || i % 5 != 0) {
+			draw_ray(fb, i / 60.0f, 0.90f, 0.93f, RING / 4);
+		} else if (i % 15 == 0) {
 			// 12, 3, 6 and 9 o'clock: long marks.
 			draw_ray(fb, i / 60.0f, 0.80f, 0.93f, RING / 2 + 1);
-		} else if (i % 5 == 0) {
+		} else {
 			// The other hours: shorter marks.
 			draw_ray(fb, i / 60.0f, 0.86f, 0.93f, RING / 2 + 1);
-		} else {
-			draw_ray(fb, i / 60.0f, 0.90f, 0.93f, RING / 4);
 		}
+	}
+	if (g.face_style == FACE_NUMBERS) {
+		draw_face_numbers(fb);
 	}
 	if (hours < 0) {
 		return;
 	}
-	draw_ray(fb, g.spin + ((hours % 12) + minutes / 60.0f + seconds / 3600.0f) / 12, 0, 0.50f, RING + 1);
-	draw_ray(fb, g.spin + (minutes + seconds / 60.0f) / 60, 0, 0.78f, RING / 2 + 1);
-	draw_ray(fb, g.spin + seconds / 60.0f, -0.12f, 0.86f, RING / 4);
+	float hour = ((hours % 12) + minutes / 60.0f + seconds / 3600.0f) / 12;
+	float minute = (minutes + seconds / 60.0f) / 60;
+	float second = seconds / 60.0f;
+	if (g.face_style == FACE_STATION) {
+		draw_station_hands(fb, hour, minute, second);
+		return;
+	}
+	draw_ray(fb, g.spin + hour, 0, 0.50f, RING + 1);
+	draw_ray(fb, g.spin + minute, 0, 0.78f, RING / 2 + 1);
+	draw_ray(fb, g.spin + second, -0.12f, 0.86f, RING / 4);
 	draw_line(fb, g.face_cx, g.face_cy, g.face_cx, g.face_cy, RING + 3);
 }
 
@@ -640,7 +712,8 @@ void draw_invert(uint32_t *fb) {
 	}
 }
 
-void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits, draw_text_font_t text_font) {
+void draw_init(draw_layout_t layout, int rotation, bool has_title, bool pointed_digits, draw_text_font_t text_font, draw_face_style_t face_style) {
+	g.face_style = face_style;
 	g.pointed = pointed_digits;
 	g.text_font = text_font;
 	g.mirrored = layout == LAYOUT_FACE_MIRRORED || layout == LAYOUT_FACE_DIGITS_MIRRORED;

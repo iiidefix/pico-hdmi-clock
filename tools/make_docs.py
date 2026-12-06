@@ -40,9 +40,9 @@ def build(folder):
 	return exe
 
 
-def render(exe, layout=DIGITAL, digits=0, font=0, title="", time="21:33:27", date="2026-12-04", zone="Europe/Berlin=60", label=""):
+def render(exe, layout=DIGITAL, digits=0, font=0, face=0, title="", time="21:33:27", date="2026-12-04", zone="Europe/Berlin=60", label=""):
 	"""Returns a frame: width, height and one bytes object per row, 1 bit per pixel."""
-	pbm = subprocess.run([exe, str(layout), str(digits), str(font), title, time, date, zone, label], check=True, capture_output=True).stdout
+	pbm = subprocess.run([exe, str(layout), str(digits), str(font), str(face), title, time, date, zone, label], check=True, capture_output=True).stdout
 	header, size, pixels = pbm.split(b"\n", 2)
 	w, h = map(int, size.split())
 	return w, h, [pixels[y * w // 8:(y + 1) * w // 8] for y in range(h)]
@@ -181,6 +181,8 @@ def main():
 		tiles = [(render(exe, FACE_DIGITS, title="%s on %s" % (fg, bg)), fg, bg) for fg, bg in (("yellow", "blue"), ("green", "black"), ("black", "cyan"), ("magenta", "black"))]
 		write_rgb_png("docs/colours.png", *colour_grid(tiles, 2))
 		write_palette_svg("docs/colour-palette.svg")
+		tiles = [(render(exe, FACE, face=n, title=name), "grey", "black") for n, name in enumerate(("classic", "numbers", "station", "minimal"))]
+		write_rgb_png("docs/face-styles.png", *colour_grid(tiles, 2))
 		tiles = [(render(exe, font=f, title=t, time="12:47:38", date="2026-12-06", label="WAITING FOR GPS FIX"), "grey", "black") for f, t in ((0, "Typography: pixel"), (1, "Typography: dots"), (2, "Typography: smooth"), (3, "Typography: italic"))]
 		write_rgb_png("docs/text-fonts.png", *colour_grid(tiles, 2))
 
